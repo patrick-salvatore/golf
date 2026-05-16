@@ -8,6 +8,7 @@ interface Hole {
   holeNumber: number;
   par: number;
   score: number;
+  chips: number;
   putts: number;
   fairwayStatus?: 'hit' | 'left' | 'right';
   girStatus?: 'hit' | 'long' | 'short' | 'left' | 'right';
@@ -125,7 +126,7 @@ export const HoleDetailView: Component<HoleDetailViewProps> = (props) => {
       </div>
 
       {/* Content */}
-      <div class="flex-1 overflow-y-auto p-4 max-w-md mx-auto w-full space-y-6 pb-24">
+      <div class="flex-1 overflow-y-auto p-4 max-w-md mx-auto w-full space-y-6 pb-10">
         {/* Score Display */}
         <div class="grid grid-cols-2 gap-4">
           <div class="card flex flex-col items-center justify-center py-6">
@@ -144,7 +145,6 @@ export const HoleDetailView: Component<HoleDetailViewProps> = (props) => {
               >
                 {props.hole.score}
               </span>
-              
             </div>
           </div>
         </div>
@@ -301,22 +301,46 @@ export const HoleDetailView: Component<HoleDetailViewProps> = (props) => {
 
         {/* Putting */}
         <div class="card">
-          <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">
-            Putting
-          </h3>
-          <Show
-            when={props.hole.putts !== undefined && props.hole.putts !== null}
-            fallback={<EmptyState text="Not recorded" />}
-          >
-            <div class="flex items-center justify-center bg-slate-800 rounded-xl py-6 border border-white/5">
-              <div class="text-center">
-                <span class="text-4xl font-black text-white">
-                  {props.hole.putts}
-                </span>
-                <span class="text-sm text-slate-400 ml-2">putts</span>
-              </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">
+                Putting
+              </h3>
+              <Show
+                when={
+                  props.hole.putts !== undefined && props.hole.putts !== null
+                }
+                fallback={<EmptyState text="Not recorded" />}
+              >
+                <div class="flex items-center justify-center bg-slate-800 rounded-xl py-6 border border-white/5">
+                  <div class="text-center">
+                    <span class="text-4xl font-black text-white">
+                      {props.hole.putts}
+                    </span>
+                  </div>
+                </div>
+              </Show>
             </div>
-          </Show>
+            <div>
+              <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">
+                Chips
+              </h3>
+              <Show
+                when={
+                  props.hole.chips !== undefined && props.hole.chips !== null
+                }
+                fallback={<EmptyState text="Not recorded" />}
+              >
+                <div class="flex items-center justify-center bg-slate-800 rounded-xl py-6 border border-white/5">
+                  <div class="text-center">
+                    <span class="text-4xl font-black text-white">
+                      {props.hole.chips}
+                    </span>
+                  </div>
+                </div>
+              </Show>
+            </div>
+          </div>
         </div>
       </div>
 

@@ -30,24 +30,27 @@ export const HoleInputForm = (props: any) => {
       <div class="bg-slate-900/80 backdrop-blur-md p-4 sticky top-0 z-10 border-b border-white/5">
         <div class="max-w-md mx-auto flex justify-between items-center">
           <div class="flex items-center gap-3">
-            <button
-              onClick={props.onEndRound}
-              class="w-8 h-8 flex items-center justify-center rounded-full bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white transition-colors rotate-180"
-              title="End Round"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                class="h-4 w-4"
-                viewBox="0 0 20 20"
-                fill="currentColor"
+            {/* End Round button — only shown during active play, not when editing a saved round */}
+            <Show when={props.tracker.step === 'playing'}>
+              <button
+                onClick={props.onEndRound}
+                class="w-8 h-8 flex items-center justify-center rounded-full bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white transition-colors rotate-180"
+                title="End Round"
               >
-                <path
-                  fill-rule="evenodd"
-                  d="M3 3a1 1 0 00-1 1v12a1 1 0 102 0V4a1 1 0 00-1-1zm10.293 9.293a1 1 0 001.414 1.414l3-3a1 1 0 000-1.414l-3-3a1 1 0 10-1.414 1.414L14.586 9H7a1 1 0 100 2h7.586l-1.293 1.293z"
-                  clip-rule="evenodd"
-                />
-              </svg>
-            </button>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  class="h-4 w-4"
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                >
+                  <path
+                    fill-rule="evenodd"
+                    d="M3 3a1 1 0 00-1 1v12a1 1 0 102 0V4a1 1 0 00-1-1zm10.293 9.293a1 1 0 001.414 1.414l3-3a1 1 0 000-1.414l-3-3a1 1 0 10-1.414 1.414L14.586 9H7a1 1 0 100 2h7.586l-1.293 1.293z"
+                    clip-rule="evenodd"
+                  />
+                </svg>
+              </button>
+            </Show>
             <div>
               <h2 class="text-xs font-bold text-emerald-500 uppercase tracking-widest">
                 {props.tracker.step === 'edit' ? 'Editing ' : ''}Hole{' '}
@@ -234,19 +237,45 @@ export const HoleInputForm = (props: any) => {
       </Show>
 
       <Show when={props.tracker.step === 'edit'}>
-        <div class="p-4 bg-gradient-to-t from-golf-dark to-transparent sticky bottom-0 z-20 flex gap-3">
-          <button
-            onClick={props.handleCancelEdit}
-            class="w-1/3 bg-slate-800 hover:bg-slate-700 text-white p-4 rounded-xl font-bold text-lg shadow-xl active:scale-[0.98] transition-all"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={props.saveEditedHole}
-            class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-white p-4 rounded-xl font-bold text-lg shadow-xl shadow-emerald-900/40 active:scale-[0.98] transition-all"
-          >
-            Save Changes
-          </button>
+        <div class="p-4 bg-gradient-to-t from-golf-dark to-transparent sticky bottom-0 z-20 space-y-2">
+          {/* Hole navigation row */}
+          <div class="flex gap-2">
+            <button
+              onClick={props.editPrevHole}
+              disabled={props.tracker.editingHoleNum <= 1}
+              class="flex-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed text-white py-2.5 rounded-xl font-bold shadow-xl active:scale-[0.98] transition-all flex items-center justify-center gap-1.5 text-sm"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clip-rule="evenodd" />
+              </svg>
+              Prev
+            </button>
+            <button
+              onClick={props.editNextHole}
+              disabled={props.tracker.editingHoleNum >= (props.round.holeDefinitions?.length || 18)}
+              class="flex-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed text-white py-2.5 rounded-xl font-bold shadow-xl active:scale-[0.98] transition-all flex items-center justify-center gap-1.5 text-sm"
+            >
+              Next
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd" />
+              </svg>
+            </button>
+          </div>
+          {/* Save / Cancel row */}
+          <div class="flex gap-3">
+            <button
+              onClick={props.handleCancelEdit}
+              class="w-1/3 bg-slate-800 hover:bg-slate-700 text-white p-4 rounded-xl font-bold text-lg shadow-xl active:scale-[0.98] transition-all"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={props.saveEditedHole}
+              class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-white p-4 rounded-xl font-bold text-lg shadow-xl shadow-emerald-900/40 active:scale-[0.98] transition-all"
+            >
+              Save Changes
+            </button>
+          </div>
         </div>
       </Show>
     </div>

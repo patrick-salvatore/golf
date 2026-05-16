@@ -30,23 +30,33 @@ defmodule GolfStatsServer.Stats do
   # @spec update_round(%GolfStatsServer.Round{optional(any()) => any()}, any()) :: any()
   def update_round(%Round{} = round, attrs) do
     Repo.transaction(fn ->
-      # 1. Update scalar round fields only — no cast_assoc to avoid on_replace: :raise.
-      #    (Incoming hole params from the client don't carry server-side IDs, so Ecto
-      #    can't reconcile them with the existing preloaded holes.)
+      # 1. Update scalar round fields only.
       updated =
         round
         |> Round.update_changeset(attrs)
         |> Repo.update!()
 
-      # 2. Replace holes: wipe all existing, re-insert from params.
-      Repo.delete_all(from(h in Hole, where: h.round_id == ^round.id))
-
+      # 2. Upsert holes by hole_number — preserves server-side hole IDs.
+      #    Incoming params don't carry server IDs, so we match on
+      #    (round_id, hole_number) and update in-place or insert fresh.
       attrs
       |> Map.get("holes", [])
       |> Enum.each(fn hole_attrs ->
-        %Hole{}
-        |> Hole.changeset(Map.put(hole_attrs, "round_id", round.id))
-        |> Repo.insert!()
+        hole_number = hole_attrs["hole_number"]
+
+        case Repo.get_by(Hole, round_id: round.id, hole_number: hole_number) do
+          nil ->
+            # New hole — insert
+            %Hole{}
+            |> Hole.changeset(Map.put(hole_attrs, "round_id", round.id))
+            |> Repo.insert!()
+
+          existing ->
+            # Existing hole — update in place, preserving its id
+            existing
+            |> Hole.changeset(hole_attrs)
+            |> Repo.update!()
+        end
       end)
 
       # 3. Return round with freshly preloaded holes.

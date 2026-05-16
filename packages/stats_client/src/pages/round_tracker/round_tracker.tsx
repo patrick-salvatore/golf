@@ -9,82 +9,31 @@ import {
   type LocalCourse,
   type LocalRound,
 } from '~/lib/reactive';
-import { RoundsLocalStore, HolesLocalStore, CoursesLocalStore } from '~/lib/local';
+import {
+  RoundsLocalStore,
+  HolesLocalStore,
+  CoursesLocalStore,
+} from '~/lib/local';
 import type { FairwayStatus, GIRStatus, HoleDefinition } from '~/lib/db';
 import { showAlert, showConfirm } from '~/lib/dialog';
 
-/* ── Hole validation ──────────────────────────────────────────────────────
- *
- * Every stroke on a hole must be accounted for:
- *   score = club_swings + chips + putts + penalty_drops
- *
- * We only run the club check when at least one club is selected
- * (if no clubs are tracked we don't want to nag). Penalty drops are
- * always checked because they directly add to the score.
- * ───────────────────────────────────────────────────────────────────────── */
-interface ValidationResult {
-  ok: boolean;
-  title: string;
-  message: string;
-}
-
-function validateHoleInput(
-  score: number,
-  putts: number,
-  chips: number,
-  penaltyDrops: number,
-  clubSequenceLength: number,
-): ValidationResult {
-  const hasClubs = clubSequenceLength > 0;
-  const hasPenalty = penaltyDrops > 0;
-
-  if (!hasClubs && !hasPenalty) {
-    return { ok: true, title: '', message: '' };
-  }
-
-  const expected = clubSequenceLength + chips + putts + penaltyDrops;
-
-  if (expected === score) {
-    return { ok: true, title: '', message: '' };
-  }
-
-  const parts: string[] = [];
-  if (clubSequenceLength > 0) parts.push(`${clubSequenceLength} club swing${clubSequenceLength !== 1 ? 's' : ''}`);
-  if (chips > 0) parts.push(`${chips} chip${chips !== 1 ? 's' : ''}`);
-  if (putts > 0) parts.push(`${putts} putt${putts !== 1 ? 's' : ''}`);
-  if (penaltyDrops > 0) parts.push(`${penaltyDrops} penalty drop${penaltyDrops !== 1 ? 's' : ''}`);
-
-  const breakdown = parts.join(' + ');
-  const diff = score - expected;
-  const direction = diff > 0 ? `${diff} more than` : `${Math.abs(diff)} fewer than`;
-
-  const title = penaltyDrops > 0 && clubSequenceLength === 0
-    ? 'Penalty Drop Not Accounted For'
-    : 'Score Mismatch';
-
-  const message =
-    `Your score is ${score}, but ${breakdown} = ${expected} — that's ${direction} expected.\n\n` +
-    (penaltyDrops > 0
-      ? `You recorded ${penaltyDrops} penalty drop${penaltyDrops !== 1 ? 's' : ''}. Make sure the score reflects the extra stroke${penaltyDrops !== 1 ? 's' : ''}.`
-      : `Check that your club sequence, chips, and putts all add up to your score.`);
-
-  return { ok: false, title, message };
-}
-
 import { RoundSetup } from '~/components/round_setup';
-import { RoundSummary } from '~/components/round_summary';
+import { RoundSummary, setStatsVersion } from '~/components/round_summary';
 import { HoleDetailView } from '~/components/hole_detail_view';
 import { HoleInputForm } from './hole_input_form';
 import { Scorecard } from './scorecard';
-
-/* -------------------------
-   Local UI types (internal)
-   ------------------------- */
+import { validateHoleInput } from './validation';
 
 type HoleUI = Omit<LocalHole, 'notSynced'>;
 
 type ViewMode = 'playing' | 'view' | 'edit';
-type TrackerStep = 'setup' | 'playing' | 'summary' | 'viewing' | 'edit' | 'scorecard';
+type TrackerStep =
+  | 'setup'
+  | 'playing'
+  | 'summary'
+  | 'viewing'
+  | 'edit'
+  | 'scorecard';
 
 interface TrackerState {
   step: TrackerStep;
@@ -116,7 +65,7 @@ interface HoleInputState {
   proximity: number;
   fairwayBunker: boolean;
   greensideBunker: boolean;
-  clubCounts: Record<number, number>; // clubId -> count
+  clubCounts: Record<number, number>;
 }
 
 const defaultHoleInput: HoleInputState = {
@@ -163,14 +112,17 @@ export default function RoundTracker() {
     currentHoleNum: 1,
   });
 
+  const [saving, setSaving] = createSignal(false);
   const [holeInput, setHoleInput] =
     createStore<HoleInputState>(defaultHoleInput);
 
-  const isRoundSynced = () =>!round.data?.active  &&round.data?.notSynced === false && !!round.data?.serverId;
-  const [saving, setSaving] = createSignal(false);
+  const isRoundSynced = () =>
+    !round.data?.active &&
+    round.data?.notSynced === false &&
+    !!round.data?.serverId;
+    
 
   const buildHoleDataObj = (holeNum: number): Omit<LocalHole, 'id'> => {
-    // Convert club counts object to array (repeat club IDs by count)
     const clubIds: number[] = [];
     Object.entries(holeInput.clubCounts).forEach(([clubIdStr, count]) => {
       const clubId = parseInt(clubIdStr, 10);
@@ -219,13 +171,11 @@ export default function RoundTracker() {
 
   const loadHoleForEditing = (holeNum: number) => {
     const hole = round.holes.find((h) => h.holeNumber === holeNum);
-    console.log(round.holes)
     if (!hole) {
       resetHoleInput(holeNum);
       return;
     }
 
-    // Convert clubIds array to club counts object
     const clubCounts: Record<number, number> = {};
     if (hole.clubIds?.length) {
       hole.clubIds.forEach((clubId) => {
@@ -251,7 +201,7 @@ export default function RoundTracker() {
 
   const refreshHolesFromDb = async (roundId: number) => {
     const dbHoles = await HolesLocalStore.getForRound(roundId);
-    // map DB holes (LocalHole) to UI HoleUI
+
     const holesUI: HoleUI[] = dbHoles.map((h) => ({
       id: h.id,
       roundId: h.roundId,
@@ -268,7 +218,6 @@ export default function RoundTracker() {
       proximityToHole: h.proximityToHole,
       clubIds: h.clubIds ?? [],
     }));
-    // ensure sorted
     holesUI.sort((a, b) => a.holeNumber - b.holeNumber);
 
     setRound('holes', holesUI);
@@ -278,37 +227,33 @@ export default function RoundTracker() {
     existingHoles: HoleUI[],
     totalHoles: number = 18,
   ): number => {
-    // Create a set of completed hole numbers
     const completedHoles = new Set(existingHoles.map((h) => h.holeNumber));
 
-    // Find the first hole (1-totalHoles) that isn't completed
     for (let i = 1; i <= totalHoles; i++) {
       if (!completedHoles.has(i)) {
         return i;
       }
     }
 
-    // All holes complete, return totalHoles + 1 (round finished)
     return totalHoles + 1;
   };
 
   const startRound = async (course?: LocalCourse) => {
     const name = course?.name || round.courseName;
-    if (!name) return;
+    if (!name) {
+      return;
+    }
 
     try {
       const now = new Date().toISOString();
 
-      // courseId should use serverId if available, else local id
       let courseId = course?.serverId ?? course?.id;
       let holeDefs: Partial<HoleDefinition>[] = [];
 
       if (courseId) {
         try {
-          // fetch normalized course (CoursesLocalStore.fetchById accepts serverId)
           const full = await CoursesLocalStore.fetchById(courseId);
           if (full) {
-            // prefer serverId for canonical linkage; keep hole definitions
             courseId = full.serverId ?? full.id;
             holeDefs = full.holeDefinitions ?? [];
           }
@@ -317,7 +262,6 @@ export default function RoundTracker() {
         }
       }
 
-      // create the minimal LocalRound payload
       const payload: Omit<LocalRound, 'id' | 'notSynced'> = {
         courseId: courseId ?? 0,
         date: now,
@@ -331,9 +275,6 @@ export default function RoundTracker() {
 
       const newRound = await RoundsLocalStore.create(payload);
 
-      // Note: No need to refetch - reactive query will update automatically!
-
-      // ensure we set round state to the created local round
       await refreshHolesFromDb(newRound.id!);
 
       setRound({
@@ -341,7 +282,7 @@ export default function RoundTracker() {
         data: newRound,
         courseName: name,
         holeDefinitions: holeDefs,
-        holes: [], // we've just refreshed DB; may be empty
+        holes: [],
         currentHoleNum: 1,
       });
 
@@ -354,7 +295,9 @@ export default function RoundTracker() {
   };
 
   const doSaveHole = async (holeNum: number) => {
-    if (!round.id) return;
+    if (!round.id) {
+      return;
+    }
     const holePayload = buildHoleDataObj(holeNum);
 
     await HolesLocalStore.addOrUpdate(round.id, holePayload);
@@ -375,17 +318,22 @@ export default function RoundTracker() {
   };
 
   const saveHole = async () => {
-    if (!round.id) return;
+    if (!round.id) {
+      return;
+    }
 
     const holeNum = round.currentHoleNum;
-    const clubSeqLen = Object.values(holeInput.clubCounts).reduce((a, b) => a + b, 0);
-    const validation = validateHoleInput(
-      holeInput.score,
-      holeInput.putts,
-      holeInput.chips,
-      holeInput.penaltyDrops,
-      clubSeqLen,
+    const clubSeqLen = Object.values(holeInput.clubCounts).reduce(
+      (a, b) => a + b,
+      0,
     );
+    const validation = validateHoleInput({
+      score: holeInput.score,
+      putts: holeInput.putts,
+      chips: holeInput.chips,
+      penaltyDrops: holeInput.penaltyDrops,
+      clubSequenceLength: clubSeqLen,
+    });
 
     if (!validation.ok) {
       showConfirm(validation.message, {
@@ -410,29 +358,71 @@ export default function RoundTracker() {
     }
   };
 
-  const doSaveEditedHole = async (holeNum: number) => {
-    if (!round.id) return;
+  const persistHoleEdit = async (holeNum: number) => {
+    if (!round.id) {
+      return;
+    }
     const holePayload = buildHoleDataObj(holeNum);
     await HolesLocalStore.addOrUpdate(round.id, holePayload);
     await refreshHolesFromDb(round.id);
     const totalScore = round.holes.reduce((acc, h) => acc + (h.score ?? 0), 0);
-    await RoundsLocalStore.update(round.id, { totalScore });
+    await RoundsLocalStore.updateP(round.id, { totalScore });
+    setStatsVersion((v) => v + 1);
+  };
+
+  const doSaveEditedHole = async (holeNum: number) => {
+    await persistHoleEdit(holeNum);
     setTracker({ editingHoleNum: null, step: 'summary' });
     setSearchParams({ mode: undefined, hole: undefined });
   };
 
+  const editPrevHole = async () => {
+    const holeNum = tracker.editingHoleNum;
+    if (!holeNum || holeNum <= 1) {
+      return;
+    }
+    await persistHoleEdit(holeNum);
+    const prev = holeNum - 1;
+    setRound('currentHoleNum', prev);
+    loadHoleForEditing(prev);
+    setTracker({ editingHoleNum: prev });
+    setSearchParams({ mode: 'edit', hole: String(prev) });
+  };
+
+  const editNextHole = async () => {
+    const holeNum = tracker.editingHoleNum;
+    if (!holeNum) {
+      return;
+    }
+    const maxHole = round.holeDefinitions.length || 18;
+    if (holeNum >= maxHole) {
+      return;
+    }
+    await persistHoleEdit(holeNum);
+    const next = holeNum + 1;
+    setRound('currentHoleNum', next);
+    loadHoleForEditing(next);
+    setTracker({ editingHoleNum: next });
+    setSearchParams({ mode: 'edit', hole: String(next) });
+  };
+
   const saveEditedHole = async () => {
-    if (!round.id || !tracker.editingHoleNum) return;
+    if (!round.id || !tracker.editingHoleNum) {
+      return;
+    }
 
     const holeNum = tracker.editingHoleNum;
-    const clubSeqLen = Object.values(holeInput.clubCounts).reduce((a, b) => a + b, 0);
-    const validation = validateHoleInput(
-      holeInput.score,
-      holeInput.putts,
-      holeInput.chips,
-      holeInput.penaltyDrops,
-      clubSeqLen,
+    const clubSeqLen = Object.values(holeInput.clubCounts).reduce(
+      (a, b) => a + b,
+      0,
     );
+    const validation = validateHoleInput({
+      score: holeInput.score,
+      putts: holeInput.putts,
+      chips: holeInput.chips,
+      penaltyDrops: holeInput.penaltyDrops,
+      clubSequenceLength: clubSeqLen,
+    });
 
     if (!validation.ok) {
       showConfirm(validation.message, {
@@ -458,7 +448,9 @@ export default function RoundTracker() {
   };
 
   const prevHole = () => {
-    if (round.currentHoleNum <= 1) return;
+    if (round.currentHoleNum <= 1) {
+      return;
+    }
 
     const prevHoleNum = round.currentHoleNum - 1;
     setRound('currentHoleNum', prevHoleNum);
@@ -466,13 +458,18 @@ export default function RoundTracker() {
   };
 
   const finishRound = async () => {
-    if (!round.id) return;
+    if (!round.id) {
+      return;
+    }
     setSaving(true);
 
     const totalScore = round.holes.reduce((acc, h) => acc + (h.score ?? 0), 0);
 
     try {
-      const updated = await RoundsLocalStore.completeRound(round.id, totalScore);
+      const updated = await RoundsLocalStore.completeRound(
+        round.id,
+        totalScore,
+      );
       if (updated) setRound('data', updated);
     } catch (e) {
       console.error('Failed to finish round', e);
@@ -487,7 +484,9 @@ export default function RoundTracker() {
   };
 
   const handleEdit = () => {
-    if (!round.id) return;
+    if (!round.id) {
+      return;
+    }
     setRound('currentHoleNum', 1);
     loadHoleForEditing(1);
     setTracker({ editingHoleNum: 1, step: 'edit' });
@@ -495,7 +494,9 @@ export default function RoundTracker() {
   };
 
   const handleEditHole = (holeNum: number) => {
-    if (!round.id) return;
+    if (!round.id) {
+      return;
+    }
     setRound('currentHoleNum', holeNum);
     loadHoleForEditing(holeNum);
     setTracker({ editingHoleNum: holeNum, step: 'edit' });
@@ -518,16 +519,16 @@ export default function RoundTracker() {
   };
 
   const addClubToHole = (club: LocalClub) => {
-    if (!club.id) return;
+    if (!club.id) {
+      return;
+    }
 
     setHoleInput(
       produce((s) => {
         const currentCount = s.clubCounts[club.id!] || 0;
         if (currentCount > 0) {
-          // Club already selected, increment count
           s.clubCounts[club.id!] = currentCount + 1;
         } else {
-          // First time selecting this club
           s.clubCounts[club.id!] = 1;
         }
       }),
@@ -539,10 +540,8 @@ export default function RoundTracker() {
       produce((s) => {
         const currentCount = s.clubCounts[clubId] || 0;
         if (currentCount > 1) {
-          // Decrement count
           s.clubCounts[clubId] = currentCount - 1;
         } else {
-          // Remove completely
           delete s.clubCounts[clubId];
         }
       }),
@@ -550,16 +549,19 @@ export default function RoundTracker() {
   };
 
   const saveAsCourse = async () => {
-    if (!round.id || round.holes.length === 0) return;
+    if (!round.id || round.holes.length === 0) {
+      return;
+    }
 
     const courseName = prompt(
       'Save this course for future rounds?\n\nCourse name:',
       round.courseName,
     );
-    if (!courseName) return;
+    if (!courseName) {
+      return;
+    }
 
     try {
-      // Create course with hole definitions from the round
       const newCourse = await CoursesLocalStore.create({
         name: courseName,
         city: '',
@@ -570,12 +572,11 @@ export default function RoundTracker() {
         holeDefinitions: round.holes.map((h) => ({
           holeNumber: h.holeNumber,
           par: h.par,
-          handicap: h.holeNumber, // Default handicap
+          handicap: h.holeNumber,
         })),
       });
 
       if (newCourse?.id) {
-        // Save hole definitions
         for (const hole of round.holes) {
           await CoursesLocalStore.upsertHole(newCourse.id, hole.holeNumber, {
             holeNumber: hole.holeNumber,
@@ -584,10 +585,13 @@ export default function RoundTracker() {
           });
         }
 
-        showAlert(`Course "${courseName}" saved! You can now select it for future rounds.`, {
-          title: 'Course Saved',
-          variant: 'success',
-        });
+        showAlert(
+          `Course "${courseName}" saved! You can now select it for future rounds.`,
+          {
+            title: 'Course Saved',
+            variant: 'success',
+          },
+        );
       }
     } catch (e) {
       console.error('Failed to save course', e);
@@ -621,11 +625,9 @@ export default function RoundTracker() {
         return;
       }
 
-      // Load course hole definitions (normalized)
       let holeDefs: Partial<HoleDefinition>[] = [];
       if (roundData.courseId) {
         try {
-          // fetchById expects serverId; support both serverId/local id
           const courseServerId = roundData.courseId;
           const fullCourse = await CoursesLocalStore.fetchById(courseServerId);
           holeDefs = fullCourse?.holeDefinitions ?? [];
@@ -634,9 +636,8 @@ export default function RoundTracker() {
         }
       }
 
-      // Load existing holes (authoritative)
       await refreshHolesFromDb(rid);
-      const existingHoles = round.holes; // updated by refreshHolesFromDb
+      const existingHoles = round.holes;
 
       setRound({
         id: rid,
@@ -647,12 +648,10 @@ export default function RoundTracker() {
         currentHoleNum: 1,
       });
 
-      // Determine initial step
       const roundEnded = !!roundData.endedAt;
       const numHoles = holeDefs.length || 18;
 
       if (mode === 'edit' && holeStr) {
-        // Editing a specific hole
         const holeNum = parseInt(holeStr, 10);
         if (!isNaN(holeNum) && holeNum >= 1 && holeNum <= 18) {
           setRound('currentHoleNum', holeNum);
@@ -662,7 +661,6 @@ export default function RoundTracker() {
           setTracker({ step: 'summary', loading: false });
         }
       } else if (mode === 'view' && holeStr) {
-        // Viewing a specific hole
         const holeNum = parseInt(holeStr, 10);
         if (!isNaN(holeNum)) {
           setTracker({
@@ -674,24 +672,17 @@ export default function RoundTracker() {
           setTracker({ step: 'summary', loading: false });
         }
       } else if (roundEnded) {
-        // Round is finished or synced, show summary
         setTracker({ step: 'summary', loading: false });
       } else {
-        // Active round - always find first incomplete hole and go to playing mode
         const nextHole = findFirstIncompleteHole(existingHoles, numHoles);
 
         if (nextHole > numHoles) {
-          // All holes complete, show summary
           setTracker({ step: 'summary', loading: false });
         } else {
-          // Go to playing mode at first incomplete hole.
-          // loadHoleForEditing falls back to resetHoleInput when
-          // no saved data exists, so this is safe for new holes too.
           setRound('currentHoleNum', nextHole);
           loadHoleForEditing(nextHole);
           setTracker({ step: 'playing', loading: false });
 
-          // Ensure URL reflects playing mode
           if (mode !== 'playing') {
             setSearchParams({ mode: 'playing' });
           }
@@ -711,23 +702,27 @@ export default function RoundTracker() {
   };
 
   const handleEndRound = () => {
-    if (!round.id) return;
-    showConfirm('This will mark the round as complete and sync it to the server.', {
-      title: 'End Round',
-      confirmLabel: 'End Round',
-      destructive: true,
-      onConfirm: async () => {
-        await mutations.rounds.endRound.mutate(round.id!);
-        navigate('/');
+    if (!round.id) {
+      return;
+    }
+    showConfirm(
+      'This will mark the round as complete and sync it to the server.',
+      {
+        title: 'End Round',
+        confirmLabel: 'End Round',
+        destructive: true,
+        onConfirm: async () => {
+          await mutations.rounds.endRound.mutate(round.id!);
+          navigate('/');
+        },
       },
-    });
+    );
   };
 
   const handleOpenScorecard = () => {
     setTracker('step', 'scorecard');
   };
 
-  // From scorecard: tapping a hole navigates to it for input or editing
   const handleScorecardHoleClick = (holeNum: number) => {
     setRound('currentHoleNum', holeNum);
     const hasScore = round.holes.some((h) => h.holeNumber === holeNum);
@@ -767,6 +762,8 @@ export default function RoundTracker() {
             saveEditedHole={saveEditedHole}
             saveHole={saveHole}
             prevHole={prevHole}
+            editPrevHole={editPrevHole}
+            editNextHole={editNextHole}
             holeInput={holeInput}
             addClubToHole={addClubToHole}
             removeClubFromHole={removeClubFromHole}

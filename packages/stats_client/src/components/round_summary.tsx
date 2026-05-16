@@ -1,7 +1,14 @@
-import { type Component, For, Show, createMemo, createSignal, createResource } from "solid-js";
-import type { LocalClub } from "~/lib/reactive";
-import { showConfirm } from "~/lib/dialog";
-import { getRoundStats, type SingleRoundStats } from "~/api/stats";
+import {
+  For,
+  Show,
+  createMemo,
+  createSignal,
+  createResource,
+  createEffect,
+} from 'solid-js';
+import type { LocalClub } from '~/lib/reactive';
+import { showConfirm } from '~/lib/dialog';
+import { getRoundStats, type SingleRoundStats } from '~/api/stats';
 
 // ── Types ─────────────────────────────────────────────────────────────────
 
@@ -13,8 +20,8 @@ interface Hole {
   putts: number;
   chips?: number;
   penaltyDrops?: number;
-  fairwayStatus?: "hit" | "left" | "right";
-  girStatus?: "hit" | "long" | "short" | "left" | "right";
+  fairwayStatus?: 'hit' | 'left' | 'right';
+  girStatus?: 'hit' | 'long' | 'short' | 'left' | 'right';
   fairwayBunker: boolean;
   greensideBunker: boolean;
   proximityToHole?: number;
@@ -28,6 +35,8 @@ interface RoundSummaryProps {
   isSynced: boolean;
   /** Server ID — defined once the round has been pushed. Triggers stats fetch. */
   serverId?: number;
+  /** Incremented after every hole edit — forces a stats re-fetch. */
+  statsVersion?: number;
   onSave: () => void | Promise<void>;
   onDashboard: () => void | Promise<void>;
   loading?: boolean;
@@ -42,7 +51,10 @@ interface RoundSummaryProps {
 
 function PctBar(props: { pct: number; color?: string; height?: number }) {
   return (
-    <div class="w-full bg-slate-700 rounded-full overflow-hidden" style={{ height: `${props.height ?? 8}px` }}>
+    <div
+      class="w-full bg-slate-700 rounded-full overflow-hidden"
+      style={{ height: `${props.height ?? 8}px` }}
+    >
       <div
         class={`h-full rounded-full transition-all duration-500 ${props.color ?? 'bg-emerald-500'}`}
         style={{ width: `${Math.min(100, Math.max(0, props.pct))}%` }}
@@ -51,18 +63,34 @@ function PctBar(props: { pct: number; color?: string; height?: number }) {
   );
 }
 
-function FairwayBar(props: { leftPct: number; hitPct: number; rightPct: number }) {
+function FairwayBar(props: {
+  leftPct: number;
+  hitPct: number;
+  rightPct: number;
+}) {
   return (
     <div class="h-5 w-full bg-slate-700 rounded-full flex overflow-hidden">
-      <div class="bg-red-500/80 h-full transition-all" style={{ width: `${props.leftPct}%` }} />
-      <div class="bg-emerald-500 h-full transition-all" style={{ width: `${props.hitPct}%` }} />
-      <div class="bg-amber-500/80 h-full transition-all" style={{ width: `${props.rightPct}%` }} />
+      <div
+        class="bg-red-500/80 h-full transition-all"
+        style={{ width: `${props.leftPct}%` }}
+      />
+      <div
+        class="bg-emerald-500 h-full transition-all"
+        style={{ width: `${props.hitPct}%` }}
+      />
+      <div
+        class="bg-amber-500/80 h-full transition-all"
+        style={{ width: `${props.rightPct}%` }}
+      />
     </div>
   );
 }
 
-function ProximityBarChart(props: { buckets: Record<string, number>; labels: string[] }) {
-  const vals = () => props.labels.map(l => props.buckets[l] ?? 0);
+function ProximityBarChart(props: {
+  buckets: Record<string, number>;
+  labels: string[];
+}) {
+  const vals = () => props.labels.map((l) => props.buckets[l] ?? 0);
   const maxVal = () => Math.max(...vals(), 1);
   return (
     <div class="flex items-end gap-2 h-20">
@@ -73,10 +101,18 @@ function ProximityBarChart(props: { buckets: Record<string, number>; labels: str
           return (
             <div class="flex flex-col items-center flex-1 gap-1">
               <span class="text-[10px] text-slate-400 font-mono">{v()}</span>
-              <div class="w-full bg-slate-700 rounded-sm overflow-hidden" style={{ height: '48px' }}>
-                <div class="w-full bg-teal-500 rounded-sm transition-all" style={{ height: `${h()}%`, 'margin-top': `${100 - h()}%` }} />
+              <div
+                class="w-full bg-slate-700 rounded-sm overflow-hidden"
+                style={{ height: '48px' }}
+              >
+                <div
+                  class="w-full bg-teal-500 rounded-sm transition-all"
+                  style={{ height: `${h()}%`, 'margin-top': `${100 - h()}%` }}
+                />
               </div>
-              <span class="text-[10px] text-slate-500 text-center leading-tight">{label}ft</span>
+              <span class="text-[10px] text-slate-500 text-center leading-tight">
+                {label}ft
+              </span>
             </div>
           );
         }}
@@ -85,26 +121,47 @@ function ProximityBarChart(props: { buckets: Record<string, number>; labels: str
   );
 }
 
-function StatCard(props: { title: string; value: string | number; sub?: string; trend?: 'good' | 'bad' | 'neutral' }) {
+function StatCard(props: {
+  title: string;
+  value: string | number;
+  sub?: string;
+  trend?: 'good' | 'bad' | 'neutral';
+}) {
   const color = () =>
-    props.trend === 'good' ? 'text-emerald-400' :
-    props.trend === 'bad'  ? 'text-red-400' :
-    'text-white';
+    props.trend === 'good'
+      ? 'text-emerald-400'
+      : props.trend === 'bad'
+        ? 'text-red-400'
+        : 'text-white';
   return (
     <div class="bg-slate-700/60 p-4 rounded-xl border border-white/5">
-      <div class="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-1">{props.title}</div>
+      <div class="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-1">
+        {props.title}
+      </div>
       <div class={`text-2xl font-black ${color()}`}>{props.value}</div>
-      <Show when={props.sub}><div class="text-[11px] text-slate-500 mt-0.5">{props.sub}</div></Show>
+      <Show when={props.sub}>
+        <div class="text-[11px] text-slate-500 mt-0.5">{props.sub}</div>
+      </Show>
     </div>
   );
 }
 
 function Card(props: { children: any; class?: string }) {
-  return <div class={`bg-slate-700/60 rounded-xl border border-white/5 p-5 ${props.class ?? ''}`}>{props.children}</div>;
+  return (
+    <div
+      class={`bg-slate-700/60 rounded-xl border border-white/5 p-5 ${props.class ?? ''}`}
+    >
+      {props.children}
+    </div>
+  );
 }
 
 function SectionHeader(props: { children: string }) {
-  return <h2 class="text-sm font-bold text-white tracking-tight mb-3 uppercase">{props.children}</h2>;
+  return (
+    <h2 class="text-sm font-bold text-white tracking-tight mb-3 uppercase">
+      {props.children}
+    </h2>
+  );
 }
 
 // ── Formatting helpers ────────────────────────────────────────────────────
@@ -133,21 +190,36 @@ function StatsTab(props: { stats: SingleRoundStats }) {
   const s = props.stats;
   return (
     <div class="space-y-6 pb-2">
-
       {/* Scoring */}
       <section>
         <SectionHeader>Scoring</SectionHeader>
         <div class="grid grid-cols-2 gap-3 mb-3">
-          <StatCard title="Score" value={s.score} sub={`of par ${s.total_par}`} />
+          <StatCard
+            title="Score"
+            value={s.score}
+            sub={`of par ${s.total_par}`}
+          />
           <StatCard
             title="To Par"
             value={fmtToPar(s.score_to_par)}
-            trend={s.score_to_par <= 0 ? 'good' : s.score_to_par <= 10 ? 'neutral' : 'bad'}
+            trend={
+              s.score_to_par <= 0
+                ? 'good'
+                : s.score_to_par <= 10
+                  ? 'neutral'
+                  : 'bad'
+            }
           />
         </div>
         {/* Par averages — only pars that were actually played */}
-        <Show when={s.avg_par3 !== null || s.avg_par4 !== null || s.avg_par5 !== null}>
-          <div class={`grid gap-3 ${[s.avg_par3, s.avg_par4, s.avg_par5].filter(x => x !== null).length === 3 ? 'grid-cols-3' : [s.avg_par3, s.avg_par4, s.avg_par5].filter(x => x !== null).length === 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        <Show
+          when={
+            s.avg_par3 !== null || s.avg_par4 !== null || s.avg_par5 !== null
+          }
+        >
+          <div
+            class={`grid gap-3 ${[s.avg_par3, s.avg_par4, s.avg_par5].filter((x) => x !== null).length === 3 ? 'grid-cols-3' : [s.avg_par3, s.avg_par4, s.avg_par5].filter((x) => x !== null).length === 2 ? 'grid-cols-2' : 'grid-cols-1'}`}
+          >
             <Show when={s.avg_par3 !== null}>
               <StatCard title="Par 3 avg" value={s.avg_par3!.toFixed(2)} />
             </Show>
@@ -165,15 +237,24 @@ function StatsTab(props: { stats: SingleRoundStats }) {
       <section>
         <SectionHeader>Strokes Gained</SectionHeader>
         <Card>
-          <div class="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-1">SG: Putting</div>
+          <div class="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-1">
+            SG: Putting
+          </div>
           <Show
             when={s.sg_putting !== null}
-            fallback={<div class="text-slate-500 text-sm">No proximity data recorded</div>}
+            fallback={
+              <div class="text-slate-500 text-sm">
+                No proximity data recorded
+              </div>
+            }
           >
             <div class={`text-3xl font-black ${sgColor(s.sg_putting)}`}>
-              {s.sg_putting! >= 0 ? '+' : ''}{s.sg_putting!.toFixed(2)}
+              {s.sg_putting! >= 0 ? '+' : ''}
+              {s.sg_putting!.toFixed(2)}
             </div>
-            <div class="text-[11px] text-slate-500 mt-0.5">vs PGA Tour baseline</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">
+              vs PGA Tour baseline
+            </div>
           </Show>
         </Card>
       </section>
@@ -185,22 +266,54 @@ function StatsTab(props: { stats: SingleRoundStats }) {
           <Card>
             <div class="flex items-center justify-between mb-5">
               <div>
-                <div class="text-3xl font-black text-white">{s.fairway_pct.toFixed(1)}%</div>
-                <div class="text-[11px] text-slate-400 font-bold uppercase tracking-wider">Fairways Hit</div>
+                <div class="text-3xl font-black text-white">
+                  {s.fairway_pct.toFixed(1)}%
+                </div>
+                <div class="text-[11px] text-slate-400 font-bold uppercase tracking-wider">
+                  Fairways Hit
+                </div>
               </div>
               <div class="text-right text-[11px] text-slate-400">
-                <div>{s.fairway_hit} of {s.fairway_total}</div>
+                <div>
+                  {s.fairway_hit} of {s.fairway_total}
+                </div>
               </div>
             </div>
             <FairwayBar
-              leftPct={s.fairway_total > 0 ? (s.fairway_miss_left / s.fairway_total) * 100 : 0}
-              hitPct={s.fairway_total > 0 ? (s.fairway_hit / s.fairway_total) * 100 : 0}
-              rightPct={s.fairway_total > 0 ? (s.fairway_miss_right / s.fairway_total) * 100 : 0}
+              leftPct={
+                s.fairway_total > 0
+                  ? (s.fairway_miss_left / s.fairway_total) * 100
+                  : 0
+              }
+              hitPct={
+                s.fairway_total > 0
+                  ? (s.fairway_hit / s.fairway_total) * 100
+                  : 0
+              }
+              rightPct={
+                s.fairway_total > 0
+                  ? (s.fairway_miss_right / s.fairway_total) * 100
+                  : 0
+              }
             />
             <div class="flex justify-between text-[11px] mt-2">
-              <span class="text-red-400 font-medium">← Left {s.fairway_total > 0 ? Math.round((s.fairway_miss_left / s.fairway_total) * 100) : 0}%</span>
-              <span class="text-emerald-400 font-bold">Hit {s.fairway_pct.toFixed(0)}%</span>
-              <span class="text-amber-400 font-medium">Right {s.fairway_total > 0 ? Math.round((s.fairway_miss_right / s.fairway_total) * 100) : 0}% →</span>
+              <span class="text-red-400 font-medium">
+                ← Left{' '}
+                {s.fairway_total > 0
+                  ? Math.round((s.fairway_miss_left / s.fairway_total) * 100)
+                  : 0}
+                %
+              </span>
+              <span class="text-emerald-400 font-bold">
+                Hit {s.fairway_pct.toFixed(0)}%
+              </span>
+              <span class="text-amber-400 font-medium">
+                Right{' '}
+                {s.fairway_total > 0
+                  ? Math.round((s.fairway_miss_right / s.fairway_total) * 100)
+                  : 0}
+                % →
+              </span>
             </div>
           </Card>
         </section>
@@ -214,7 +327,9 @@ function StatsTab(props: { stats: SingleRoundStats }) {
             title="GIR %"
             value={`${s.gir_pct.toFixed(1)}%`}
             sub={`${s.gir_hit} of ${s.gir_total}`}
-            trend={s.gir_pct >= 50 ? 'good' : s.gir_pct >= 33 ? 'neutral' : 'bad'}
+            trend={
+              s.gir_pct >= 50 ? 'good' : s.gir_pct >= 33 ? 'neutral' : 'bad'
+            }
           />
           <StatCard
             title="Scrambling"
@@ -222,9 +337,11 @@ function StatsTab(props: { stats: SingleRoundStats }) {
             trend={s.scrambling_pct >= 50 ? 'good' : 'neutral'}
           />
         </div>
-        <Show when={Object.values(s.proximity_buckets).some(v => v > 0)}>
+        <Show when={Object.values(s.proximity_buckets).some((v) => v > 0)}>
           <Card>
-            <div class="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-4">Proximity to Hole</div>
+            <div class="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-4">
+              Proximity to Hole
+            </div>
             <ProximityBarChart
               buckets={s.proximity_buckets}
               labels={['0-10', '10-15', '15-30', '30-45', '45+']}
@@ -237,30 +354,69 @@ function StatsTab(props: { stats: SingleRoundStats }) {
       <section>
         <SectionHeader>Putting</SectionHeader>
         <div class="grid grid-cols-2 gap-3 mb-3">
-          <StatCard title="Total Putts" value={s.total_putts} sub={`${s.avg_putts.toFixed(2)} per hole`} />
-          <StatCard title="1-Putt %" value={`${s.one_putt_pct.toFixed(1)}%`} sub={`${s.one_putts} holes`} trend={s.one_putt_pct >= 35 ? 'good' : 'neutral'} />
+          <StatCard
+            title="Total Putts"
+            value={s.total_putts}
+            sub={`${s.avg_putts.toFixed(2)} per hole`}
+          />
+          <StatCard
+            title="1-Putt %"
+            value={`${s.one_putt_pct.toFixed(1)}%`}
+            sub={`${s.one_putts} holes`}
+            trend={s.one_putt_pct >= 35 ? 'good' : 'neutral'}
+          />
         </div>
         <div class="grid grid-cols-2 gap-3 mb-3">
-          <StatCard title="3-Putt %" value={`${s.three_putt_pct.toFixed(1)}%`} sub={`${s.three_putts} holes`} trend={s.three_putt_pct <= 5 ? 'good' : s.three_putt_pct <= 10 ? 'neutral' : 'bad'} />
+          <StatCard
+            title="3-Putt %"
+            value={`${s.three_putt_pct.toFixed(1)}%`}
+            sub={`${s.three_putts} holes`}
+            trend={
+              s.three_putt_pct <= 5
+                ? 'good'
+                : s.three_putt_pct <= 10
+                  ? 'neutral'
+                  : 'bad'
+            }
+          />
           <Show when={s.penalty_drops_total > 0}>
-            <StatCard title="Penalties" value={s.penalty_drops_total} trend="bad" />
+            <StatCard
+              title="Penalties"
+              value={s.penalty_drops_total}
+              trend="bad"
+            />
           </Show>
         </div>
-        <Show when={Object.values(s.putts_by_prox).some(b => b.count > 0)}>
+        <Show when={Object.values(s.putts_by_prox).some((b) => b.count > 0)}>
           <Card>
-            <div class="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-4">Avg Putts by Proximity</div>
+            <div class="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-4">
+              Avg Putts by Proximity
+            </div>
             <div class="space-y-3">
               <For each={['0-15', '15-30', '30-45', '45+']}>
                 {(bucket) => {
                   const data = () => s.putts_by_prox[bucket];
-                  const avg = () => data()?.count > 0 ? data().putts / data().count : null;
+                  const avg = () =>
+                    data()?.count > 0 ? data().putts / data().count : null;
                   return (
                     <Show when={data()?.count > 0}>
                       <div class="flex items-center gap-3">
-                        <div class="text-[11px] text-slate-400 w-14 shrink-0">{bucket} ft</div>
-                        <div class="flex-1"><PctBar pct={avg() !== null ? (avg()! / 3) * 100 : 0} color="bg-teal-500" height={6} /></div>
-                        <div class="text-sm font-bold text-white w-10 text-right">{avg()?.toFixed(2) ?? '—'}</div>
-                        <div class="text-[10px] text-slate-600 w-8">({data()?.count})</div>
+                        <div class="text-[11px] text-slate-400 w-14 shrink-0">
+                          {bucket} ft
+                        </div>
+                        <div class="flex-1">
+                          <PctBar
+                            pct={avg() !== null ? (avg()! / 3) * 100 : 0}
+                            color="bg-teal-500"
+                            height={6}
+                          />
+                        </div>
+                        <div class="text-sm font-bold text-white w-10 text-right">
+                          {avg()?.toFixed(2) ?? '—'}
+                        </div>
+                        <div class="text-[10px] text-slate-600 w-8">
+                          ({data()?.count})
+                        </div>
                       </div>
                     </Show>
                   );
@@ -275,11 +431,18 @@ function StatsTab(props: { stats: SingleRoundStats }) {
       <section>
         <SectionHeader>Around the Green</SectionHeader>
         <div class="grid grid-cols-2 gap-3">
-          <StatCard title="Up & Down" value={`${s.up_and_down_pct.toFixed(1)}%`} trend={s.up_and_down_pct >= 50 ? 'good' : 'neutral'} />
-          <StatCard title="Sand Save" value={`${s.sand_save_pct.toFixed(1)}%`} trend={s.sand_save_pct >= 50 ? 'good' : 'neutral'} />
+          <StatCard
+            title="Up & Down"
+            value={`${s.up_and_down_pct.toFixed(1)}%`}
+            trend={s.up_and_down_pct >= 50 ? 'good' : 'neutral'}
+          />
+          <StatCard
+            title="Sand Save"
+            value={`${s.sand_save_pct.toFixed(1)}%`}
+            trend={s.sand_save_pct >= 50 ? 'good' : 'neutral'}
+          />
         </div>
       </section>
-
     </div>
   );
 }
@@ -289,27 +452,38 @@ function StatsTab(props: { stats: SingleRoundStats }) {
 function StatsSkeleton() {
   return (
     <div class="space-y-4 animate-pulse">
-      {[80, 64, 96, 80, 64].map(h => (
-        <div class={`bg-slate-800 rounded-xl border border-white/5`} style={{ height: `${h}px` }} />
+      {[80, 64, 96, 80, 64].map((h) => (
+        <div
+          class={`bg-slate-800 rounded-xl border border-white/5`}
+          style={{ height: `${h}px` }}
+        />
       ))}
     </div>
   );
 }
 
-// ── Main component ────────────────────────────────────────────────────────
+export const [statsVersion, setStatsVersion] = createSignal(0);
 
-export const RoundSummary: Component<RoundSummaryProps> = (props) => {
+export function RoundSummary(props: RoundSummaryProps) {
   const [tab, setTab] = createSignal<'stats' | 'scorecard'>('stats');
 
-  // Fetch stats from server when serverId is available (round is synced).
-  // createResource re-runs automatically when serverId changes from undefined → number.
-  const [roundStats] = createResource(
-    () => props.serverId,
+  const [roundStats, { refetch }] = createResource(
+    () => (props.serverId ? props.serverId : undefined),
     (id) => getRoundStats(id),
   );
 
-  const totalScore = createMemo(() => props.holes.reduce((acc, h) => acc + h.score, 0));
-  const totalPar = createMemo(() => props.holes.reduce((acc, h) => acc + h.par, 0));
+  createEffect(() => {
+    if (props.isSynced && statsVersion() > 0) {
+      refetch();
+    }
+  });
+
+  const totalScore = createMemo(() =>
+    props.holes.reduce((acc, h) => acc + h.score, 0),
+  );
+  const totalPar = createMemo(() =>
+    props.holes.reduce((acc, h) => acc + h.par, 0),
+  );
   const toPar = createMemo(() => totalScore() - totalPar());
 
   const toParLabel = () => {
@@ -326,20 +500,31 @@ export const RoundSummary: Component<RoundSummaryProps> = (props) => {
           {props.isSynced ? 'Round Summary' : 'Round Complete'}
         </h1>
         <div class="flex items-center gap-1 w-16 justify-end">
-          <Show when={props.onEdit}>
-            <button onClick={() => props.onEdit?.()} class="w-9 h-9 flex items-center justify-center rounded-full hover:bg-blue-500/20 transition-colors text-slate-400 hover:text-blue-400">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-              </svg>
-            </button>
-          </Show>
           <Show when={props.onDelete}>
             <button
-              onClick={() => showConfirm("Delete this round? This cannot be undone.", { title: "Delete Round", confirmLabel: "Delete", destructive: true, onConfirm: () => props.onDelete?.() })}
+              onClick={() =>
+                showConfirm('Delete this round? This cannot be undone.', {
+                  title: 'Delete Round',
+                  confirmLabel: 'Delete',
+                  destructive: true,
+                  onConfirm: () => props.onDelete?.(),
+                })
+              }
               class="w-9 h-9 flex items-center justify-center rounded-full hover:bg-red-500/20 transition-colors text-slate-400 hover:text-red-400"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="h-4 w-4"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                />
               </svg>
             </button>
           </Show>
@@ -351,14 +536,22 @@ export const RoundSummary: Component<RoundSummaryProps> = (props) => {
         <div class="bg-slate-800 rounded-2xl border border-white/5 text-center py-5 relative overflow-hidden mb-3">
           <div class="absolute inset-0 bg-gradient-to-b from-emerald-500/10 to-transparent pointer-events-none" />
           <div class="relative z-10">
-            <p class="text-sm font-medium text-slate-400 mb-1">{props.courseName}</p>
-            <div class="text-6xl font-black text-emerald-400 tracking-tighter leading-none">{totalScore()}</div>
+            <p class="text-sm font-medium text-slate-400 mb-1">
+              {props.courseName}
+            </p>
+            <div class="text-6xl font-black text-emerald-400 tracking-tighter leading-none">
+              {totalScore()}
+            </div>
             <div class="flex items-center justify-center gap-3 mt-3">
               <div class="bg-slate-700 rounded-full px-3 py-0.5">
-                <span class="text-xs font-bold text-slate-400 uppercase tracking-widest">Total</span>
+                <span class="text-xs font-bold text-slate-400 uppercase tracking-widest">
+                  Total
+                </span>
               </div>
               <Show when={props.holes.length > 0 && totalPar() > 0}>
-                <div class={`bg-slate-700 rounded-full px-3 py-0.5 font-black font-mono text-sm ${toParColor(toPar())}`}>
+                <div
+                  class={`bg-slate-700 rounded-full px-3 py-0.5 font-black font-mono text-sm ${toParColor(toPar())}`}
+                >
                   {toParLabel()}
                 </div>
               </Show>
@@ -372,16 +565,38 @@ export const RoundSummary: Component<RoundSummaryProps> = (props) => {
             when={props.isSynced}
             fallback={
               <div class="flex items-center gap-1.5 text-xs text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-full px-3 py-1">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  class="h-3 w-3 shrink-0"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2"
+                    d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
+                  />
                 </svg>
                 Not saved to server
               </div>
             }
           >
             <div class="flex items-center gap-1.5 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-full px-3 py-1">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                class="h-3 w-3 shrink-0"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  stroke-width="2"
+                  d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                />
               </svg>
               Saved to server
             </div>
@@ -390,7 +605,7 @@ export const RoundSummary: Component<RoundSummaryProps> = (props) => {
 
         {/* Tab toggle */}
         <div class="flex bg-slate-800 rounded-xl p-1 gap-1 border border-white/5 mb-4">
-          {(['stats', 'scorecard'] as const).map(t => (
+          {(['stats', 'scorecard'] as const).map((t) => (
             <button
               onClick={() => setTab(t)}
               class={`flex-1 text-xs font-bold py-2 rounded-lg transition-all capitalize ${tab() === t ? 'bg-emerald-500 text-white' : 'text-slate-400 hover:text-white'}`}
@@ -403,7 +618,6 @@ export const RoundSummary: Component<RoundSummaryProps> = (props) => {
 
       {/* ── Tab content (scrollable) ────────────────────────────────── */}
       <div class="flex-1 overflow-y-auto px-6 min-h-0">
-
         {/* Stats tab */}
         <Show when={tab() === 'stats'}>
           <Show
@@ -411,8 +625,14 @@ export const RoundSummary: Component<RoundSummaryProps> = (props) => {
             fallback={
               <div class="text-center py-16 bg-slate-800/40 rounded-2xl border border-dashed border-slate-700">
                 <div class="text-4xl mb-3">📊</div>
-                <p class="text-white font-bold mb-1">Stats available after saving</p>
-                <p class="text-slate-400 text-sm">Save this round to the server to see<br/>your performance breakdown.</p>
+                <p class="text-white font-bold mb-1">
+                  Stats available after saving
+                </p>
+                <p class="text-slate-400 text-sm">
+                  Save this round to the server to see
+                  <br />
+                  your performance breakdown.
+                </p>
               </div>
             }
           >
@@ -423,7 +643,9 @@ export const RoundSummary: Component<RoundSummaryProps> = (props) => {
               <StatsTab stats={roundStats()!} />
             </Show>
             <Show when={!roundStats.loading && roundStats.error}>
-              <div class="text-center py-12 text-slate-400 text-sm">Failed to load stats. Try again later.</div>
+              <div class="text-center py-12 text-slate-400 text-sm">
+                Failed to load stats. Try again later.
+              </div>
             </Show>
           </Show>
         </Show>
@@ -434,7 +656,12 @@ export const RoundSummary: Component<RoundSummaryProps> = (props) => {
             <For each={props.holes}>
               {(h) => {
                 const diff = h.score - h.par;
-                const scoreClass = diff < 0 ? "text-emerald-400 font-bold" : diff > 0 ? "text-slate-300" : "text-white";
+                const scoreClass =
+                  diff < 0
+                    ? 'text-emerald-400 font-bold'
+                    : diff > 0
+                      ? 'text-slate-300'
+                      : 'text-white';
                 return (
                   <div
                     class="flex justify-between items-center p-3 rounded-xl bg-slate-800/60 border border-white/5 cursor-pointer hover:bg-slate-700/60 transition-colors"
@@ -449,15 +676,32 @@ export const RoundSummary: Component<RoundSummaryProps> = (props) => {
                     <div class="flex items-center gap-3">
                       <Show when={h.girStatus}>
                         <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-400 uppercase">
-                          {h.girStatus === "hit" ? "GIR" : h.girStatus}
+                          {h.girStatus === 'hit' ? 'GIR' : h.girStatus}
+                        </span>
+                      </Show>
+                      <Show when={h.chips != null && h.chips! > 0}>
+                        <span class="text-[10px] text-slate-500">
+                          {h.chips}c
                         </span>
                       </Show>
                       <Show when={h.putts !== undefined}>
-                        <span class="text-[10px] text-slate-500">{h.putts}p</span>
+                        <span class="text-[10px] text-slate-500">
+                          {h.putts}p
+                        </span>
                       </Show>
                       <span class={`text-lg ${scoreClass}`}>{h.score}</span>
-                      <svg class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                      <svg
+                        class="w-4 h-4 text-slate-600"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                      >
+                        <path
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          stroke-width="2"
+                          d="M9 5l7 7-7 7"
+                        />
                       </svg>
                     </div>
                   </div>
@@ -466,15 +710,28 @@ export const RoundSummary: Component<RoundSummaryProps> = (props) => {
             </For>
           </div>
         </Show>
-
       </div>
 
       {/* ── Actions (always visible) ─────────────────────────────────── */}
       <div class="px-6 pb-6 pt-3 space-y-3 shrink-0">
         <Show when={props.showSaveAsCourse && props.onSaveAsCourse}>
-          <button onClick={props.onSaveAsCourse} class="w-full bg-blue-600 hover:bg-blue-500 text-white p-4 rounded-xl font-bold text-lg shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+          <button
+            onClick={props.onSaveAsCourse}
+            class="w-full bg-blue-600 hover:bg-blue-500 text-white p-4 rounded-xl font-bold text-lg shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-5 w-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4"
+              />
             </svg>
             Save as Course
           </button>
@@ -483,27 +740,75 @@ export const RoundSummary: Component<RoundSummaryProps> = (props) => {
         <Show
           when={props.isSynced}
           fallback={
-            <button onClick={props.onSave} disabled={props.loading} class="w-full bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-white p-4 rounded-xl font-bold text-lg shadow-lg shadow-emerald-900/40 active:scale-[0.98] transition-all flex items-center justify-center gap-2">
-              <Show when={props.loading} fallback={
-                <>
-                  <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                  </svg>
-                  Save Round
-                </>
-              }>
-                <svg class="animate-spin h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                  <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" />
-                  <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+            <button
+              onClick={props.onSave}
+              disabled={props.loading}
+              class="w-full bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-white p-4 rounded-xl font-bold text-lg shadow-lg shadow-emerald-900/40 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+            >
+              <Show
+                when={props.loading}
+                fallback={
+                  <>
+                    <svg
+                      xmlns="http://www.w3.org/2000/svg"
+                      class="h-5 w-5"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
+                      />
+                    </svg>
+                    Save Round
+                  </>
+                }
+              >
+                <svg
+                  class="animate-spin h-5 w-5"
+                  xmlns="http://www.w3.org/2000/svg"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                >
+                  <circle
+                    class="opacity-25"
+                    cx="12"
+                    cy="12"
+                    r="10"
+                    stroke="currentColor"
+                    stroke-width="4"
+                  />
+                  <path
+                    class="opacity-75"
+                    fill="currentColor"
+                    d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                  />
                 </svg>
                 Saving…
               </Show>
             </button>
           }
         >
-          <button onClick={props.onDashboard} class="w-full bg-slate-700 hover:bg-slate-600 text-white p-4 rounded-xl font-bold text-lg shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+          <button
+            onClick={props.onDashboard}
+            class="w-full bg-slate-700 hover:bg-slate-600 text-white p-4 rounded-xl font-bold text-lg shadow-lg active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="h-5 w-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
+              />
             </svg>
             Dashboard
           </button>
@@ -511,4 +816,4 @@ export const RoundSummary: Component<RoundSummaryProps> = (props) => {
       </div>
     </div>
   );
-};
+}

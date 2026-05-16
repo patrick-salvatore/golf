@@ -22,6 +22,8 @@ export type ServerHole = {
   par: number;
   score: number;
   putts: number;
+  chips?: number;
+  penalty_drops?: number;
   fairway_status?: 'hit' | 'left' | 'right';
   gir_status?: 'hit' | 'long' | 'short' | 'left' | 'right';
   fairway_bunker: boolean;

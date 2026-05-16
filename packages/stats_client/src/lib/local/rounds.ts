@@ -68,7 +68,9 @@ export const RoundsLocalStore = {
 
   /* ── create ──────────────────────────────────────────────── */
 
-  async create(round: Omit<LocalRound, 'id' | 'notSynced'>): Promise<LocalRound> {
+  async create(
+    round: Omit<LocalRound, 'id' | 'notSynced'>,
+  ): Promise<LocalRound> {
     const now = new Date().toISOString();
     const newRound: Round = {
       ...round,
@@ -101,7 +103,10 @@ export const RoundsLocalStore = {
 
   /* ── update ──────────────────────────────────────────────── */
 
-  async update(id: number, changes: Partial<LocalRound>): Promise<LocalRound | null> {
+  async update(
+    id: number,
+    changes: Partial<LocalRound>,
+  ): Promise<LocalRound | null> {
     const existing = await db.rounds.get(id);
     if (!existing) return null;
 
@@ -110,6 +115,21 @@ export const RoundsLocalStore = {
 
     // Fire-and-forget push
     this._pushToServer(id).catch(() => {});
+
+    return updated;
+  },
+
+  async updateP(
+    id: number,
+    changes: Partial<LocalRound>,
+  ): Promise<LocalRound | null> {
+    const existing = await db.rounds.get(id);
+    if (!existing) return null;
+
+    await db.rounds.update(id, { ...changes, notSynced: true });
+    const updated = await this.getById(id);
+
+    await this._pushToServer(id).catch(() => {});
 
     return updated;
   },
@@ -124,7 +144,10 @@ export const RoundsLocalStore = {
    * Use this instead of update() for the "finish round" action so the UI can
    * immediately reflect the synced state without a separate refresh.
    */
-  async completeRound(id: number, totalScore: number): Promise<LocalRound | null> {
+  async completeRound(
+    id: number,
+    totalScore: number,
+  ): Promise<LocalRound | null> {
     const existing = await db.rounds.get(id);
     if (!existing) return null;
 
@@ -154,7 +177,10 @@ export const RoundsLocalStore = {
       try {
         await roundsApi.deleteRound(existing.serverId);
       } catch (err) {
-        console.error('[RoundsLocalStore] Failed to delete on server, removing locally anyway', err);
+        console.error(
+          '[RoundsLocalStore] Failed to delete on server, removing locally anyway',
+          err,
+        );
       }
     }
 
@@ -185,7 +211,10 @@ export const RoundsLocalStore = {
 
       if (round.serverId) {
         // Round already exists on server — update it
-        console.log(`[RoundsLocalStore] PUT /rounds/${round.serverId}`, payload);
+        console.log(
+          `[RoundsLocalStore] PUT /rounds/${round.serverId}`,
+          payload,
+        );
         serverRound = await roundsApi.updateRound(round.serverId, payload);
       } else {
         // New round — create on server
@@ -198,9 +227,14 @@ export const RoundsLocalStore = {
         notSynced: false,
       });
 
-      console.log(`[RoundsLocalStore] Synced round ${id} → server id ${serverRound.id}`);
+      console.log(
+        `[RoundsLocalStore] Synced round ${id} → server id ${serverRound.id}`,
+      );
     } catch (err) {
-      console.warn(`[RoundsLocalStore] Push failed for round ${id}, will retry on next sync`, err);
+      console.warn(
+        `[RoundsLocalStore] Push failed for round ${id}, will retry on next sync`,
+        err,
+      );
       // notSynced stays true — syncPending() will retry
     }
   },
@@ -222,7 +256,10 @@ export const RoundsLocalStore = {
 
       await db.transaction('rw', [db.rounds, db.holes], async () => {
         for (const sr of serverRounds) {
-          const existing = await db.rounds.where('serverId').equals(sr.id).first();
+          const existing = await db.rounds
+            .where('serverId')
+            .equals(sr.id)
+            .first();
 
           if (existing) {
             // Don't overwrite a record the user has modified locally
@@ -239,17 +276,23 @@ export const RoundsLocalStore = {
               notSynced: false,
             });
 
-            await db.holes.where('roundId').equals(existing.id!).delete();
+            // Upsert holes by holeNumber to preserve local IDs instead of
+            // delete+re-insert which assigns new auto-increment IDs every sync.
             if (sr.holes?.length) {
-              await db.holes.bulkAdd(
-                sr.holes.map((h) => ({
+              for (const h of sr.holes) {
+                const existingHole = await db.holes
+                  .where('[roundId+holeNumber]')
+                  .equals([existing.id!, h.hole_number])
+                  .first();
+
+                const holeData = {
                   roundId: existing.id!,
                   holeNumber: h.hole_number,
                   par: h.par,
                   score: h.score,
                   putts: h.putts,
-                  chips: 0,
-                  penaltyDrops: 0,
+                  chips: h.chips ?? 0,
+                  penaltyDrops: h.penalty_drops ?? 0,
                   fairwayStatus: h.fairway_status,
                   girStatus: h.gir_status,
                   fairwayBunker: h.fairway_bunker,
@@ -257,8 +300,25 @@ export const RoundsLocalStore = {
                   proximityToHole: h.proximity_to_hole,
                   clubIds: h.club_ids,
                   notSynced: false,
-                } as Hole)),
-              );
+                };
+
+                if (existingHole) {
+                  await db.holes.update(existingHole.id!, holeData);
+                } else {
+                  await db.holes.add(holeData as Hole);
+                }
+              }
+
+              // Remove holes that no longer exist on the server.
+              const serverNums = new Set(sr.holes.map((h) => h.hole_number));
+              const localHoles = await db.holes
+                .where('roundId')
+                .equals(existing.id!)
+                .toArray();
+              const stale = localHoles
+                .filter((h) => !serverNums.has(h.holeNumber))
+                .map((h) => h.id!);
+              if (stale.length) await db.holes.bulkDelete(stale);
             }
           } else {
             const rid = await db.rounds.add({
@@ -275,22 +335,25 @@ export const RoundsLocalStore = {
 
             if (sr.holes?.length) {
               await db.holes.bulkAdd(
-                sr.holes.map((h) => ({
-                  roundId: rid as number,
-                  holeNumber: h.hole_number,
-                  par: h.par,
-                  score: h.score,
-                  putts: h.putts,
-                  chips: 0,
-                  penaltyDrops: 0,
-                  fairwayStatus: h.fairway_status,
-                  girStatus: h.gir_status,
-                  fairwayBunker: h.fairway_bunker,
-                  greensideBunker: h.greenside_bunker,
-                  proximityToHole: h.proximity_to_hole,
-                  clubIds: h.club_ids,
-                  notSynced: false,
-                } as Hole)),
+                sr.holes.map(
+                  (h) =>
+                    ({
+                      roundId: rid as number,
+                      holeNumber: h.hole_number,
+                      par: h.par,
+                      score: h.score,
+                      putts: h.putts,
+                      chips: 0,
+                      penaltyDrops: 0,
+                      fairwayStatus: h.fairway_status,
+                      girStatus: h.gir_status,
+                      fairwayBunker: h.fairway_bunker,
+                      greensideBunker: h.greenside_bunker,
+                      proximityToHole: h.proximity_to_hole,
+                      clubIds: h.club_ids,
+                      notSynced: false,
+                    }) as Hole,
+                ),
               );
             }
           }
