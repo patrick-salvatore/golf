@@ -1,6 +1,7 @@
-import { createSignal, For, Show } from "solid-js";
-import type { Component, Accessor, Setter } from "solid-js";
-import { CourseStore, type LocalCourse } from "~/lib/stores";
+import { A } from '@solidjs/router';
+import { createSignal, For, Show } from 'solid-js';
+import type { Component, Accessor, Setter } from 'solid-js';
+import { CoursesLocalStore, type LocalCourse } from '~/lib/local';
 
 // Use LocalCourse for the Course type
 type Course = LocalCourse;
@@ -15,24 +16,18 @@ export const RoundSetup: Component<RoundSetupProps> = (props) => {
   const [results, setResults] = createSignal<Course[]>([]);
   const [showResults, setShowResults] = createSignal(false);
 
-  let searchTimeout: any;
-
-  const handleSearch = (e: InputEvent) => {
+  const handleSearch = async (e: InputEvent) => {
     const val = (e.currentTarget as HTMLInputElement).value;
     props.setCourseName(val);
-    
-    if (searchTimeout) clearTimeout(searchTimeout);
-    
+
     if (val.length > 2) {
-      searchTimeout = setTimeout(async () => {
-        try {
-          const res = await CourseStore.search(val);
-          setResults(res);
-          setShowResults(true);
-        } catch (err) {
-          console.error(err);
-        }
-      }, 500);
+      try {
+        const res = await CoursesLocalStore.search(val);
+        setResults(res);
+        setShowResults(true);
+      } catch (err) {
+        console.error(err);
+      }
     } else {
       setShowResults(false);
     }
@@ -45,8 +40,28 @@ export const RoundSetup: Component<RoundSetupProps> = (props) => {
   };
 
   return (
-    <div class="flex-1 flex flex-col justify-center p-6 max-w-md mx-auto w-full">
-      <div class="mb-10 text-center">
+    <div class="flex-1 flex flex-col p-6 max-w-md mx-auto w-full">
+      <A
+        href="/"
+        class="group flex items-center text-slate-400 hover:text-white transition-colors mr-4"
+      >
+        <div class="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center group-hover:bg-slate-700 transition-colors">
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            class="h-5 w-5"
+            viewBox="0 0 20 20"
+            fill="currentColor"
+          >
+            <path
+              fill-rule="evenodd"
+              d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z"
+              clip-rule="evenodd"
+            />
+          </svg>
+        </div>
+      </A>
+
+      <div class="my-10 text-center">
         <div class="inline-block p-4 rounded-full bg-emerald-500/10 text-emerald-500 mb-4">
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -73,28 +88,30 @@ export const RoundSetup: Component<RoundSetupProps> = (props) => {
 
       <div class="relative mb-8">
         <input
-            type="text"
-            placeholder="e.g. Augusta National"
-            class="input-field text-xl text-center w-full"
-            value={props.courseName()}
-            onInput={handleSearch}
-            autofocus
+          type="text"
+          placeholder="e.g. Augusta National"
+          class="input-field text-xl text-center w-full"
+          value={props.courseName()}
+          onInput={handleSearch}
+          autofocus
         />
-        
+
         <Show when={showResults() && results().length > 0}>
-            <div class="absolute w-full mt-2 bg-slate-800 rounded-xl shadow-xl border border-slate-700 max-h-60 overflow-y-auto z-50">
-                <For each={results()}>
-                    {(course) => (
-                        <button 
-                            class="w-full text-left p-4 hover:bg-slate-700 border-b border-slate-700/50 last:border-0 transition-colors"
-                            onClick={() => selectCourse(course)}
-                        >
-                            <div class="font-bold text-white">{course.name}</div>
-                            <div class="text-xs text-slate-400">{course.city}, {course.state}</div>
-                        </button>
-                    )}
-                </For>
-            </div>
+          <div class="absolute w-full mt-2 bg-slate-800 rounded-xl shadow-xl border border-slate-700 max-h-60 overflow-y-auto z-50">
+            <For each={results()}>
+              {(course) => (
+                <button
+                  class="w-full text-left p-4 hover:bg-slate-700 border-b border-slate-700/50 last:border-0 transition-colors"
+                  onClick={() => selectCourse(course)}
+                >
+                  <div class="font-bold text-white">{course.name}</div>
+                  <div class="text-xs text-slate-400">
+                    {course.city}, {course.state}
+                  </div>
+                </button>
+              )}
+            </For>
+          </div>
         </Show>
       </div>
 
@@ -105,7 +122,7 @@ export const RoundSetup: Component<RoundSetupProps> = (props) => {
       >
         Tee Off (Manual)
       </button>
-      
+
       <p class="text-center text-xs text-slate-500 mt-4">
         Selecting a course enables GPS & Maps.
       </p>

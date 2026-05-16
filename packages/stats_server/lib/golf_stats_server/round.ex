@@ -15,14 +15,12 @@ defmodule GolfStatsServer.Round do
     timestamps(type: :utc_datetime)
   end
 
-  @doc false
+  @doc """
+  Changeset for creating a round. Includes cast_assoc(:holes) so holes
+  can be inserted together with a new round.
+  """
   def changeset(round, attrs) do
-     attrs =
-    case attrs do
-      %{"course_id" => ""} -> Map.put(attrs, "course_id", nil)
-      %{course_id: ""} -> Map.put(attrs, :course_id, nil)
-      _ -> attrs
-    end
+    attrs = normalize_course_id(attrs)
 
     round
     |> cast(attrs, [
@@ -36,5 +34,27 @@ defmodule GolfStatsServer.Round do
     ])
     |> validate_required([:course_name, :date, :total_score, :user_id])
     |> cast_assoc(:holes, with: &GolfStatsServer.Hole.changeset/2)
+  end
+
+  @doc """
+  Changeset for updating a round's scalar fields only — holes are intentionally
+  excluded. When updating, holes are deleted and re-inserted separately to avoid
+  the on_replace: :raise conflict (existing holes have server IDs; incoming hole
+  params from the client do not).
+  """
+  def update_changeset(round, attrs) do
+    attrs = normalize_course_id(attrs)
+
+    round
+    |> cast(attrs, [:course_name, :date, :total_score, :created_at, :ended_at, :course_id])
+    |> validate_required([:course_name, :date, :total_score])
+  end
+
+  defp normalize_course_id(attrs) do
+    case attrs do
+      %{"course_id" => ""} -> Map.put(attrs, "course_id", nil)
+      %{course_id: ""} -> Map.put(attrs, :course_id, nil)
+      _ -> attrs
+    end
   end
 end

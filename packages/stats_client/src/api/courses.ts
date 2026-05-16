@@ -1,5 +1,5 @@
 import api from './client';
-import { ServerCourse } from '~/lib/stores';
+import { ServerCourse } from '~/lib/server';
 
 export async function searchCourses(query: string) {
   const response = await api.get(`/courses`, { params: { q: query } });

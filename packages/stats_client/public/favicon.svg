@@ -1,4 +1,28 @@
 <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect width="64" height="64" rx="16" fill="#10B981"/>
-  <path d="M22 48V16C22 16 26 14 32 14C38 14 42 16 42 16V30C42 30 38 28 32 28C26 28 22 30 22 30" stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Background with golf course green gradient -->
+  <rect width="64" height="64" rx="16" fill="url(#gradient)"/>
+  <defs>
+    <linearGradient id="gradient" x1="0" y1="0" x2="0" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+  </defs>
+  
+  <!-- Golf flag pole -->
+  <line x1="20" y1="18" x2="20" y2="48" stroke="white" stroke-width="2" stroke-linecap="round"/>
+  
+  <!-- Golf flag -->
+  <path d="M20 18L32 22L20 26Z" fill="white"/>
+  
+  <!-- Golf ball with dimples -->
+  <circle cx="42" cy="42" r="10" fill="white"/>
+  <circle cx="40" cy="40" r="1" fill="#047857" opacity="0.3"/>
+  <circle cx="44" cy="40" r="1" fill="#047857" opacity="0.3"/>
+  <circle cx="40" cy="44" r="1" fill="#047857" opacity="0.3"/>
+  <circle cx="44" cy="44" r="1" fill="#047857" opacity="0.3"/>
+  <circle cx="42" cy="42" r="1" fill="#047857" opacity="0.3"/>
+  <circle cx="38.5" cy="42" r="1" fill="#047857" opacity="0.3"/>
+  <circle cx="45.5" cy="42" r="1" fill="#047857" opacity="0.3"/>
+  <circle cx="42" cy="38.5" r="1" fill="#047857" opacity="0.3"/>
+  <circle cx="42" cy="45.5" r="1" fill="#047857" opacity="0.3"/>
 </svg>

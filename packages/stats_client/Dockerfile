@@ -1,29 +1,36 @@
-# Build Stage
+# --- Stage 1: Build ---
 FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-COPY package*.json ./
-RUN npm ci
+# Enable pnpm via corepack (same pattern as games_client)
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+# pnpm-lock.yaml lives in the package directory, not only the monorepo root
+COPY package.json pnpm-lock.yaml ./
+
+RUN pnpm install --frozen-lockfile
 
 COPY . .
-RUN npm run build
 
-# Runner Stage
+RUN pnpm run build
+
+# --- Stage 2: Serve ---
 FROM nginx:alpine
 
-# Install gettext for envsubst
+# gettext provides envsubst for runtime variable substitution
 RUN apk add --no-cache gettext
 
-# Copy static assets
-COPY --from=builder /app/dist /usr/share/nginx/html
+WORKDIR /usr/share/nginx/html
 
-# Copy nginx template
-COPY nginx.conf.template /etc/nginx/templates/default.conf.template
+RUN rm -rf ./*
 
-EXPOSE 80
+COPY --from=builder /app/dist .
 
-# Nginx 1.19+ automatically runs envsubst on templates in /etc/nginx/templates
-# if we use the default entrypoint. 
-# We just need to ensure API_URL is set.
-CMD ["nginx", "-g", "daemon off;"]
+COPY nginx.conf.template /etc/nginx/nginx.conf.template
+
+EXPOSE 8080
+
+# Substitute only $API_URL — the $ prefix prevents nginx's own $variables
+# (like $uri, $host) from being clobbered by envsubst.
+CMD ["/bin/sh", "-c", "envsubst '$API_URL' < /etc/nginx/nginx.conf.template > /etc/nginx/conf.d/default.conf && nginx -g 'daemon off;'"]

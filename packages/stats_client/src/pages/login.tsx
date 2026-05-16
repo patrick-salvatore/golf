@@ -1,7 +1,7 @@
 import { createSignal, Show } from 'solid-js';
 import * as userApi from '../api/users';
-import { UserStore } from '~/lib/stores';
-import { ClubStore } from '~/lib/stores';
+import { UsersLocalStore } from '~/lib/local';
+import { ClubsLocalStore } from '~/lib/local';
 import { AxiosError } from 'axios';
 
 const Login = () => {
@@ -20,11 +20,11 @@ const Login = () => {
       const user = response.data;
 
       // Save user to local storage
-      await UserStore.saveUser(user);
+      await UsersLocalStore.saveUser(user);
 
       // Check if user already has a bag
       try {
-        await ClubStore.fetchFromServer();
+        await ClubsLocalStore.fetchFromServer();
       } catch (e) {
         console.error('Failed to sync bag on login', e);
       }

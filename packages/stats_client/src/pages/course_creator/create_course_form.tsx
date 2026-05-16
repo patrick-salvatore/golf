@@ -1,6 +1,6 @@
 import { createSignal } from 'solid-js';
 import { useNavigate } from '@solidjs/router';
-import { CourseStore } from '~/lib/stores';
+import { CoursesLocalStore } from '~/lib/local';
 import GooglePlacesAutocomplete from './google_places_autocomplete';
 import MapEditor from './map_editor';
 import { MapMode } from './types';
@@ -59,7 +59,7 @@ export default function CreateCourseForm() {
   const handleSubmit = async () => {
     try {
       setLoading(true);
-      const newCourse = await CourseStore.create({
+      const newCourse = await CoursesLocalStore.create({
         name: initForm().name,
         city: initForm().city,
         state: initForm().state,

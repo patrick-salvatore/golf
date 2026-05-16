@@ -98,15 +98,24 @@ defmodule GolfStatsServer.Bag do
     Club.changeset(club, attrs)
   end
 
-  def create_bag(_user, bag) when map_size(bag) == 0 do
-    []
+  def create_bag(_user, club_definition_ids) when club_definition_ids == [] do
+    {:ok, []}
   end
 
-  def create_bag(user, bag) do
+  def create_bag(user, club_definition_ids) when is_list(club_definition_ids) do
     Repo.transaction(fn ->
-      bag
-      |> Enum.map(fn {name, type} ->
-        case create_club(user, %{"name" => name, "type" => type}) do
+      club_definition_ids
+      |> Enum.map(fn club_definition_id ->
+        # Get the club definition to populate name and type
+        definition = Repo.get!(ClubDefinition, club_definition_id)
+
+        attrs = %{
+          "club_definition_id" => club_definition_id,
+          "name" => definition.name,
+          "type" => definition.type
+        }
+
+        case create_club(user, attrs) do
           {:ok, club} -> club
           {:error, changeset} -> Repo.rollback(changeset)
         end
@@ -114,16 +123,25 @@ defmodule GolfStatsServer.Bag do
     end)
   end
 
-  def replace_bag(user, bag) do
+  def replace_bag(user, club_definition_ids) when is_list(club_definition_ids) do
     Repo.transaction(fn ->
       # Delete existing clubs
       from(c in Club, where: c.user_id == ^user.id)
       |> Repo.delete_all()
 
       # Create new clubs
-      bag
-      |> Enum.map(fn {name, type} ->
-        case create_club(user, %{"name" => name, "type" => type}) do
+      club_definition_ids
+      |> Enum.map(fn club_definition_id ->
+        # Get the club definition to populate name and type
+        definition = Repo.get!(ClubDefinition, club_definition_id)
+
+        attrs = %{
+          "club_definition_id" => club_definition_id,
+          "name" => definition.name,
+          "type" => definition.type
+        }
+
+        case create_club(user, attrs) do
           {:ok, club} -> club
           {:error, changeset} -> Repo.rollback(changeset)
         end

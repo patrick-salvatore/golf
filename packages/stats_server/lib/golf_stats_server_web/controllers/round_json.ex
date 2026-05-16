@@ -18,6 +18,7 @@ defmodule GolfStatsServerWeb.RoundJSON do
   defp data(%Round{} = round) do
     data = %{
       id: round.id,
+      course_id: round.course_id,
       course_name: round.course_name,
       date: round.date,
       total_score: round.total_score,
@@ -38,9 +39,9 @@ defmodule GolfStatsServerWeb.RoundJSON do
       hole_number: hole.hole_number,
       par: hole.par,
       score: hole.score,
-      fairway_hit: hole.fairway_hit,
-      gir: hole.gir,
       putts: hole.putts,
+      chips: hole.chips,
+      penalty_drops: hole.penalty_drops,
       fairway_status: hole.fairway_status,
       gir_status: hole.gir_status,
       fairway_bunker: hole.fairway_bunker,

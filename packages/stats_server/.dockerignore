@@ -1,0 +1,9 @@
+_build
+deps
+.git
+.DS_Store
+# Local dev SQLite databases
+*.db
+*.db-shm
+*.db-wal
+test

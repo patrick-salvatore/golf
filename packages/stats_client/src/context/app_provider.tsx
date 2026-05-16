@@ -1,73 +1,89 @@
 import {
   createContext,
-  createResource,
-  Resource,
   useContext,
   type Accessor,
+  createSignal,
+  onMount,
+  onCleanup,
+  createMemo,
+  type JSX,
 } from 'solid-js';
-import { createMemo, type JSX } from 'solid-js';
 import {
-  ClubStore,
-  RoundStore,
-  type LocalClub,
+  useRounds,
+  useClubs,
+  useMutations,
   type LocalRound,
-} from '~/lib/stores';
+  type LocalClub,
+} from '~/lib/reactive';
+import {
+  RoundsLocalStore,
+  ClubsLocalStore,
+  syncPending,
+  isOnline,
+} from '~/lib/local';
 
 export function AppProvider(props: { children: JSX.Element }) {
-  const [rounds] = createResource(RoundStore.fetchFromServer);
-  const [clubs] = createResource(ClubStore.fetchFromServer);
+  const rounds = useRounds.all();
+  const clubs  = useClubs.all();
+  const mutations = useMutations();
 
-  const syncRound = async (roundId: number) => {
-    try {
-      await RoundStore.syncToServer(roundId);
-    } catch (e) {
-      console.error(e);
+  const [online, setOnline] = createSignal(isOnline());
+
+  onMount(async () => {
+    const handleOnline = async () => {
+      setOnline(true);
+      console.log('[AppProvider] Online — syncing...');
+      await bootstrap();
+    };
+
+    const handleOffline = () => {
+      setOnline(false);
+      console.log('[AppProvider] Offline — using local data only');
+    };
+
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+
+    onCleanup(() => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    });
+
+    if (!online()) {
+      console.log('[AppProvider] Starting offline — skipping sync');
+      return;
     }
-  };
 
-  const deleteRound = async () => {};
-
-  // Past = synced rounds from server (already in camelCase from LocalRound)
-  const pastRounds = createMemo(() => {
-    const serverRounds = rounds() ?? [];
-    return serverRounds
-      .filter((r): r is LocalRound & { id: number } => r.id !== undefined)
-      .map((r) => ({
-        id: r.id,
-        courseId: r.courseId,
-        courseName: r.courseName,
-        date: r.date,
-        totalScore: r.totalScore,
-        syncStatus: 1 as const,
-        createdAt: r.createdAt,
-        endedAt: r.endedAt,
-        holes: [],
-      }));
+    await bootstrap();
   });
 
-  const activeRound = createMemo(() => {
-    const allRounds = rounds() ?? [];
-    // Find round that is not ended (no endedAt)
-    // Sort by date descending to get the most recent one
-    return allRounds
-      .filter((r) => !r.endedAt)
-      .sort((a, b) => {
-        const dateA = new Date(a.createdAt ?? 0).getTime();
-        const dateB = new Date(b.createdAt ?? 0).getTime();
-        return dateB - dateA;
-      })[0];
-  });
+  async function bootstrap() {
+    try {
+      // 1. Push any local changes that haven't reached the server yet
+      await syncPending();
+      // 2. Pull fresh server state (skip records with notSynced:true)
+      await Promise.all([
+        RoundsLocalStore.fetchFromServer(),
+        ClubsLocalStore.fetchFromServer(),
+      ]);
+    } catch (e) {
+      console.error('[AppProvider] Bootstrap sync failed:', e);
+    }
+  }
+
+  const pastRounds = createMemo(() =>
+    rounds.filter((r): r is LocalRound & { id: number } =>
+      r.id !== undefined && !!r.endedAt,
+    ),
+  );
+
+  const activeRound = createMemo(() =>
+    rounds.find((r) => r.active === true),
+  );
 
   return (
     <RoundContext.Provider
-      value={{
-        syncRound,
-        rounds,
-        pastRounds,
-        clubs,
-        activeRound,
-        deleteRound,
-      }}
+      value={{ rounds: () => rounds, pastRounds, clubs: () => clubs, activeRound, mutations }}
     >
       {props.children}
     </RoundContext.Provider>
@@ -75,20 +91,17 @@ export function AppProvider(props: { children: JSX.Element }) {
 }
 
 interface AppContextValue {
-  syncRound: (roundId: number) => Promise<void>;
   pastRounds: Accessor<LocalRound[]>;
-  rounds:Resource<LocalRound[]>
-  clubs: Resource<LocalClub[]>;
-  activeRound: Accessor<LocalRound>;
-  deleteRound: (roundId: number) => Promise<void>;
+  rounds: Accessor<LocalRound[]>;
+  clubs: Accessor<LocalClub[]>;
+  activeRound: Accessor<LocalRound | undefined>;
+  mutations: ReturnType<typeof useMutations>;
 }
 
 export const RoundContext = createContext<AppContextValue>();
 
 export function useAppContext() {
   const context = useContext(RoundContext);
-  if (!context) {
-    throw new Error('useRounds must be used within a AppProvider');
-  }
+  if (!context) throw new Error('useAppContext must be used within AppProvider');
   return context;
 }

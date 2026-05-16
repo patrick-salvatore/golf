@@ -7,13 +7,13 @@ export async function getBag() {
   return response.data.data;
 }
 
-export async function createBag(bag: Record<string, string>) {
-  const response = await api.post(`/bag`, { bag });
+export async function createBag(clubDefinitionIds: number[]) {
+  const response = await api.post(`/bag`, { club_definition_ids: clubDefinitionIds });
   return response.data.data;
 }
 
-export async function updateBag(bag: Record<string, string>) {
-  const response = await api.put(`/bag`, { bag });
+export async function updateBag(clubDefinitionIds: number[]) {
+  const response = await api.put(`/bag`, { club_definition_ids: clubDefinitionIds });
   return response.data.data;
 }
 

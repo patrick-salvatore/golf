@@ -1,263 +1,591 @@
-import { createResource, Show, For } from "solid-js";
-import { A } from "@solidjs/router";
-import * as statsApi from "~/api/stats";
+import { createResource, createSignal, Show, For } from 'solid-js';
+import { A } from '@solidjs/router';
+import * as statsApi from '~/api/stats';
+import type { TimeRange } from '~/api/stats';
 
-// --- Statistics Interface ---
-interface DashboardStats {
-  avgScore: number;
-  avgPar3: number;
-  avgPar4: number;
-  avgPar5: number;
-  fairways: {
-    total: number;
-    hit: number;
-    missLeft: number;
-    missRight: number;
-  };
-  gir: {
-    total: number;
-    hit: number;
-  };
-  approach: {
-    proximity: {
-      '0-10': number;
-      '10-15': number;
-      '15-30': number;
-      '30-45': number;
-      '45+': number;
-    };
-  };
-  putting: {
-    totalHoles: number;
-    threePutts: number;
-    puttsByProx: Record<string, { putts: number; count: number }>;
-  };
-  clubStats: Array<{
-    id: number;
-    name: string;
-    usageCount: number;
-    fairwayData?: {
-      attempts: number;
-      hits: number;
-    };
-  }>;
-}
+// ── Inline SVG chart primitives ───────────────────────────────────────────
 
-// --- Data Fetching ---
-const fetchStats = async (): Promise<DashboardStats | null> => {
-  try {
-    return await statsApi.getStats();
-  } catch (e) {
-    console.error(e);
-    return null;
-  }
-};
-
-// --- Components ---
-
-const StatCard = (props: { title: string, value: string | number, subtext?: string }) => (
-    <div class="bg-slate-800 p-4 rounded-xl border border-white/5">
-        <div class="text-xs text-slate-400 font-bold uppercase tracking-wider mb-1">{props.title}</div>
-        <div class="text-2xl font-black text-white">{props.value}</div>
-        <Show when={props.subtext}>
-            <div class="text-xs text-slate-500 mt-1">{props.subtext}</div>
-        </Show>
+/** Single horizontal bar showing a percentage fill */
+function PctBar(props: { pct: number; color?: string; height?: number }) {
+  const h = props.height ?? 8;
+  const color = props.color ?? 'bg-emerald-500';
+  return (
+    <div class={`w-full bg-slate-700 rounded-full overflow-hidden`} style={{ height: `${h}px` }}>
+      <div
+        class={`h-full rounded-full transition-all duration-500 ${color}`}
+        style={{ width: `${Math.min(100, Math.max(0, props.pct))}%` }}
+      />
     </div>
-);
-
-const ProgressBar = (props: { label: string, value: number, max: number, color: string }) => {
-    const pct = props.max > 0 ? (props.value / props.max) * 100 : 0;
-    return (
-        <div class="mb-3">
-            <div class="flex justify-between text-xs mb-1">
-                <span class="text-slate-300 font-medium">{props.label}</span>
-                <span class="text-slate-400">{Math.round(pct)}% <span class="text-slate-600 text-[10px]">({props.value})</span></span>
-            </div>
-            <div class="h-2 w-full bg-slate-700 rounded-full overflow-hidden">
-                <div class={`h-full rounded-full ${props.color}`} style={{ width: `${pct}%` }}></div>
-            </div>
-        </div>
-    )
+  );
 }
 
-export default function Dashboard() {
-  const [stats] = createResource<DashboardStats | null>(fetchStats);
+/** Three-segment bar: left miss / hit / right miss */
+function FairwayBar(props: { leftPct: number; hitPct: number; rightPct: number }) {
+  return (
+    <div class="h-5 w-full bg-slate-700 rounded-full flex overflow-hidden">
+      <div class="bg-red-500/80 h-full transition-all duration-500" style={{ width: `${props.leftPct}%` }} />
+      <div class="bg-emerald-500 h-full transition-all duration-500" style={{ width: `${props.hitPct}%` }} />
+      <div class="bg-amber-500/80 h-full transition-all duration-500" style={{ width: `${props.rightPct}%` }} />
+    </div>
+  );
+}
+
+/** SVG sparkline — renders a trend line for an array of values */
+function Sparkline(props: { values: number[]; color?: string; height?: number }) {
+  const height = props.height ?? 48;
+  const width = 200;
+  const color = props.color ?? '#10b981';
+
+  const points = () => {
+    const vals = props.values;
+    if (vals.length < 2) return '';
+    const min = Math.min(...vals);
+    const max = Math.max(...vals);
+    const range = max - min || 1;
+    return vals
+      .map((v, i) => {
+        const x = (i / (vals.length - 1)) * width;
+        const y = height - ((v - min) / range) * (height - 8) - 4;
+        return `${x},${y}`;
+      })
+      .join(' ');
+  };
 
   return (
-    <div class="max-w-lg mx-auto p-4 pt-8 pb-20">
-      <div class="flex items-center mb-8">
-        <A href="/" class="group flex items-center text-slate-400 hover:text-white transition-colors mr-4">
-            <div class="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center group-hover:bg-slate-700 transition-colors">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                  <path fill-rule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clip-rule="evenodd" />
-                </svg>
+    <svg
+      width="100%"
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="none"
+    >
+      <polyline
+        points={points()}
+        fill="none"
+        stroke={color}
+        stroke-width="2"
+        stroke-linejoin="round"
+        stroke-linecap="round"
+      />
+      {/* Dots at each data point */}
+      <For each={props.values}>
+        {(v, i) => {
+          const vals = props.values;
+          const min = Math.min(...vals);
+          const max = Math.max(...vals);
+          const range = max - min || 1;
+          const x = (i() / (vals.length - 1)) * width;
+          const y = height - ((v - min) / range) * (height - 8) - 4;
+          return <circle cx={x} cy={y} r="3" fill={color} />;
+        }}
+      </For>
+    </svg>
+  );
+}
+
+/** Vertical bar chart for proximity distribution */
+function ProximityBarChart(props: {
+  buckets: Record<string, number>;
+  labels: string[];
+}) {
+  const vals = () => props.labels.map((l) => props.buckets[l] ?? 0);
+  const maxVal = () => Math.max(...vals(), 1);
+
+  return (
+    <div class="flex items-end gap-2 h-20">
+      <For each={props.labels}>
+        {(label) => {
+          const v = () => props.buckets[label] ?? 0;
+          const h = () => Math.round((v() / maxVal()) * 100);
+          return (
+            <div class="flex flex-col items-center flex-1 gap-1">
+              <span class="text-[10px] text-slate-400 font-mono">{v()}</span>
+              <div class="w-full bg-slate-700 rounded-sm overflow-hidden" style={{ height: '48px' }}>
+                <div
+                  class="w-full bg-teal-500 rounded-sm transition-all duration-500"
+                  style={{ height: `${h()}%`, 'margin-top': `${100 - h()}%` }}
+                />
+              </div>
+              <span class="text-[10px] text-slate-500 text-center leading-tight">{label}ft</span>
             </div>
+          );
+        }}
+      </For>
+    </div>
+  );
+}
+
+// ── Stat card ─────────────────────────────────────────────────────────────
+
+function StatCard(props: {
+  title: string;
+  value: string | number;
+  sub?: string;
+  trend?: 'good' | 'bad' | 'neutral';
+}) {
+  const trendColor = () =>
+    props.trend === 'good' ? 'text-emerald-400' :
+    props.trend === 'bad'  ? 'text-red-400' :
+    'text-white';
+
+  return (
+    <div class="bg-slate-800 p-4 rounded-xl border border-white/5">
+      <div class="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-1">{props.title}</div>
+      <div class={`text-2xl font-black ${trendColor()}`}>{props.value}</div>
+      <Show when={props.sub}>
+        <div class="text-[11px] text-slate-500 mt-0.5">{props.sub}</div>
+      </Show>
+    </div>
+  );
+}
+
+function SectionHeader(props: { children: string }) {
+  return (
+    <h2 class="text-base font-bold text-white tracking-tight mb-3">{props.children}</h2>
+  );
+}
+
+function Card(props: { children: any; class?: string }) {
+  return (
+    <div class={`bg-slate-800 rounded-xl border border-white/5 p-5 ${props.class ?? ''}`}>
+      {props.children}
+    </div>
+  );
+}
+
+// ── Time range picker ─────────────────────────────────────────────────────
+
+const RANGES: { label: string; value: TimeRange }[] = [
+  { label: 'Last 5', value: 'last5' },
+  { label: 'Last 10', value: 'last10' },
+  { label: 'Last 20', value: 'last20' },
+  { label: 'All Time', value: 'all' },
+];
+
+function RangePicker(props: { value: TimeRange; onChange: (r: TimeRange) => void }) {
+  return (
+    <div class="flex bg-slate-800 rounded-xl p-1 gap-1 border border-white/5">
+      <For each={RANGES}>
+        {(r) => (
+          <button
+            onClick={() => props.onChange(r.value)}
+            class={`flex-1 text-xs font-bold py-2 px-2 rounded-lg transition-all ${
+              props.value === r.value
+                ? 'bg-emerald-500 text-white'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            {r.label}
+          </button>
+        )}
+      </For>
+    </div>
+  );
+}
+
+// ── Score to par formatting ───────────────────────────────────────────────
+
+function fmtToPar(n: number): string {
+  if (n === 0) return 'E';
+  return n > 0 ? `+${n}` : `${n}`;
+}
+
+function toParColor(n: number): string {
+  if (n <= 0) return 'text-emerald-400';
+  if (n <= 5) return 'text-amber-400';
+  return 'text-red-400';
+}
+
+function sgColor(n: number | null): string {
+  if (n === null) return 'text-slate-400';
+  if (n >= 0) return 'text-emerald-400';
+  if (n >= -1) return 'text-amber-400';
+  return 'text-red-400';
+}
+
+// ── Main Dashboard ────────────────────────────────────────────────────────
+
+export default function Dashboard() {
+  const [range, setRange] = createSignal<TimeRange>('last20');
+
+  const [stats] = createResource(
+    range,
+    async (r) => {
+      try {
+        return await statsApi.getStats({ range: r, perRound: true });
+      } catch (e) {
+        console.error('[Dashboard] Failed to load stats', e);
+        return null;
+      }
+    },
+  );
+
+  return (
+    <div class="max-w-lg mx-auto p-4 pt-8 pb-24">
+      {/* Header */}
+      <div class="flex items-center mb-6">
+        <A
+          href="/"
+          class="group flex items-center text-slate-400 hover:text-white transition-colors mr-4"
+        >
+          <div class="w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center group-hover:bg-slate-700 transition-colors border border-white/5">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+              <path fill-rule="evenodd" d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z" clip-rule="evenodd" />
+            </svg>
+          </div>
         </A>
-        <h1 class="text-3xl font-bold text-white">Analytics</h1>
+        <h1 class="text-2xl font-black text-white">Analytics</h1>
       </div>
 
-      <Show when={stats()} fallback={<div class="animate-pulse space-y-4">{/* skeletons */}</div>}>
-        {(s) => {
-            const val = s();
-            if (!val || val.gir.total === 0) {
-                return (
-                    <div class="text-center py-20 bg-slate-800/50 rounded-2xl border border-dashed border-slate-700">
-                        <div class="text-4xl mb-4">📊</div>
-                        <p class="text-slate-400">Complete rounds to generate stats!</p>
-                    </div>
-                );
-            }
+      {/* Time range */}
+      <div class="mb-6">
+        <RangePicker value={range()} onChange={setRange} />
+      </div>
+
+      {/* Loading skeleton */}
+      <Show when={stats.loading}>
+        <div class="space-y-4 animate-pulse">
+          {[1, 2, 3, 4].map(() => (
+            <div class="h-32 bg-slate-800 rounded-xl border border-white/5" />
+          ))}
+        </div>
+      </Show>
+
+      <Show when={!stats.loading}>
+        <Show
+          when={stats() && stats()!.round_count > 0}
+          fallback={
+            <div class="text-center py-20 bg-slate-800/50 rounded-2xl border border-dashed border-slate-700">
+              <div class="text-5xl mb-4">⛳</div>
+              <p class="text-white font-bold mb-1">No completed rounds yet</p>
+              <p class="text-slate-400 text-sm">Complete rounds to generate stats</p>
+            </div>
+          }
+        >
+          {(_) => {
+            const s = () => stats()!;
 
             return (
-                <div class="space-y-6">
-                    
-                    {/* Scoring Overview */}
-                    <section>
-                        <h2 class="text-lg font-bold text-white mb-3">Scoring</h2>
-                        <div class="grid grid-cols-1 gap-3 mb-3">
-                            <StatCard title="Avg Score" value={val.avgScore} />
-                        </div>
-                        <div class="grid grid-cols-3 gap-3">
-                            <StatCard title="Par 3 Avg" value={val.avgPar3} />
-                            <StatCard title="Par 4 Avg" value={val.avgPar4} />
-                            <StatCard title="Par 5 Avg" value={val.avgPar5} />
-                        </div>
-                    </section>
+              <div class="space-y-8">
 
-                    {/* Club Stats (New) */}
-                    <section>
-                        <h2 class="text-lg font-bold text-white mb-3">Club Performance</h2>
-                        <div class="bg-slate-800 p-5 rounded-xl border border-white/5 space-y-4">
-                            <div class="grid grid-cols-12 text-xs font-bold text-slate-500 uppercase tracking-wider pb-2 border-b border-white/5">
-                                <div class="col-span-5">Club</div>
-                                <div class="col-span-3 text-center">Uses</div>
-                                <div class="col-span-4 text-right">Fairway %</div>
+                {/* ── Scoring ─────────────────────────────────────── */}
+                <section>
+                  <SectionHeader>Scoring</SectionHeader>
+                  <div class="grid grid-cols-2 gap-3 mb-3">
+                    <StatCard
+                      title="Avg Score"
+                      value={s().avg_score}
+                      sub={`${s().round_count} rounds`}
+                    />
+                    <StatCard
+                      title="Avg to Par"
+                      value={fmtToPar(Math.round(s().avg_score_to_par))}
+                      sub="per round"
+                      trend={s().avg_score_to_par <= 0 ? 'good' : s().avg_score_to_par <= 10 ? 'neutral' : 'bad'}
+                    />
+                  </div>
+                  <div class="grid grid-cols-3 gap-3">
+                    <StatCard title="Par 3" value={s().avg_par3.toFixed(2)} sub="avg" />
+                    <StatCard title="Par 4" value={s().avg_par4.toFixed(2)} sub="avg" />
+                    <StatCard title="Par 5" value={s().avg_par5.toFixed(2)} sub="avg" />
+                  </div>
+                </section>
+
+                {/* ── Strokes Gained: Putting ──────────────────────── */}
+                <section>
+                  <SectionHeader>Strokes Gained</SectionHeader>
+                  <Card>
+                    <div class="flex items-start justify-between mb-4">
+                      <div>
+                        <div class="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-1">SG: Putting (avg/round)</div>
+                        <Show
+                          when={s().sg_putting.avg_per_round !== null}
+                          fallback={<div class="text-slate-500 text-sm">No proximity data recorded yet</div>}
+                        >
+                          <div class={`text-3xl font-black ${sgColor(s().sg_putting.avg_per_round)}`}>
+                            {s().sg_putting.avg_per_round !== null
+                              ? (s().sg_putting.avg_per_round! >= 0 ? '+' : '') + s().sg_putting.avg_per_round!.toFixed(2)
+                              : '—'}
+                          </div>
+                          <div class="text-[11px] text-slate-500 mt-0.5">vs PGA Tour baseline</div>
+                        </Show>
+                      </div>
+                      <Show when={s().rounds.filter(r => r.sg_putting !== null).length >= 3}>
+                        <div class="w-32">
+                          <Sparkline
+                            values={s().rounds.filter(r => r.sg_putting !== null).map(r => r.sg_putting!).reverse()}
+                            color={s().sg_putting.avg_per_round !== null && s().sg_putting.avg_per_round! >= 0 ? '#10b981' : '#f59e0b'}
+                          />
+                        </div>
+                      </Show>
+                    </div>
+                    <div class="pt-3 border-t border-white/5">
+                      <div class="text-[10px] text-slate-500 leading-relaxed">
+                        SG:Putting measures putts gained/lost vs PGA Tour averages from each distance.
+                        Negative values are normal for amateur golfers.
+                        SG:Approach and SG:Off-the-Tee require distance data.
+                      </div>
+                    </div>
+                  </Card>
+                </section>
+
+                {/* ── Fairways ─────────────────────────────────────── */}
+                <section>
+                  <SectionHeader>Off the Tee</SectionHeader>
+                  <Card>
+                    <div class="flex items-center justify-between mb-5">
+                      <div>
+                        <div class="text-3xl font-black text-white">{s().fairways.pct.toFixed(1)}%</div>
+                        <div class="text-[11px] text-slate-400 font-bold uppercase tracking-wider">Fairways Hit</div>
+                      </div>
+                      <div class="text-right text-[11px] text-slate-400">
+                        <div>{s().fairways.hit} of {s().fairways.total}</div>
+                        <div class="text-slate-600">tracked holes</div>
+                      </div>
+                    </div>
+                    <FairwayBar
+                      leftPct={s().fairways.total > 0 ? (s().fairways.miss_left / s().fairways.total) * 100 : 0}
+                      hitPct={s().fairways.total > 0 ? (s().fairways.hit / s().fairways.total) * 100 : 0}
+                      rightPct={s().fairways.total > 0 ? (s().fairways.miss_right / s().fairways.total) * 100 : 0}
+                    />
+                    <div class="flex justify-between text-[11px] mt-2">
+                      <span class="text-red-400 font-medium">
+                        ← Left {s().fairways.total > 0 ? Math.round((s().fairways.miss_left / s().fairways.total) * 100) : 0}%
+                      </span>
+                      <span class="text-emerald-400 font-bold">
+                        Hit {s().fairways.pct.toFixed(0)}%
+                      </span>
+                      <span class="text-amber-400 font-medium">
+                        Right {s().fairways.total > 0 ? Math.round((s().fairways.miss_right / s().fairways.total) * 100) : 0}% →
+                      </span>
+                    </div>
+                  </Card>
+                </section>
+
+                {/* ── GIR & Approach ───────────────────────────────── */}
+                <section>
+                  <SectionHeader>Approach</SectionHeader>
+                  <div class="grid grid-cols-2 gap-3 mb-3">
+                    <StatCard
+                      title="GIR %"
+                      value={`${s().gir.pct.toFixed(1)}%`}
+                      sub={`${s().gir.hit} of ${s().gir.total}`}
+                      trend={s().gir.pct >= 50 ? 'good' : s().gir.pct >= 33 ? 'neutral' : 'bad'}
+                    />
+                    <StatCard
+                      title="Scrambling"
+                      value={`${s().scrambling.pct.toFixed(1)}%`}
+                      sub={`${s().scrambling.successes}/${s().scrambling.attempts}`}
+                      trend={s().scrambling.pct >= 50 ? 'good' : 'neutral'}
+                    />
+                  </div>
+                  <Card>
+                    <div class="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-4">
+                      Proximity to Hole (GIR hits)
+                    </div>
+                    <ProximityBarChart
+                      buckets={s().approach.proximity}
+                      labels={['0-10', '10-15', '15-30', '30-45', '45+']}
+                    />
+                  </Card>
+                </section>
+
+                {/* ── Putting ──────────────────────────────────────── */}
+                <section>
+                  <SectionHeader>Putting</SectionHeader>
+                  <div class="grid grid-cols-2 gap-3 mb-3">
+                    <StatCard
+                      title="Avg Putts/Round"
+                      value={s().putting.avg_putts_per_round.toFixed(1)}
+                      sub="per completed round"
+                    />
+                    <StatCard
+                      title="Avg Putts/Hole"
+                      value={s().putting.avg_putts_per_hole.toFixed(2)}
+                      trend={s().putting.avg_putts_per_hole <= 1.8 ? 'good' : s().putting.avg_putts_per_hole <= 2.0 ? 'neutral' : 'bad'}
+                    />
+                  </div>
+                  <div class="grid grid-cols-2 gap-3 mb-3">
+                    <StatCard
+                      title="1-Putt %"
+                      value={`${s().putting.one_putt_pct.toFixed(1)}%`}
+                      sub={`${s().putting.one_putts} holes`}
+                      trend={s().putting.one_putt_pct >= 35 ? 'good' : 'neutral'}
+                    />
+                    <StatCard
+                      title="3-Putt %"
+                      value={`${s().putting.three_putt_pct.toFixed(1)}%`}
+                      sub={`${s().putting.three_putts} holes`}
+                      trend={s().putting.three_putt_pct <= 5 ? 'good' : s().putting.three_putt_pct <= 10 ? 'neutral' : 'bad'}
+                    />
+                  </div>
+                  <Card>
+                    <div class="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-4">
+                      Avg Putts by Proximity (GIR holes)
+                    </div>
+                    <div class="space-y-3">
+                      <For each={['0-15', '15-30', '30-45', '45+']}>
+                        {(bucket) => {
+                          const data = () => s().putting.putts_by_prox[bucket];
+                          const avg = () =>
+                            data() && data().count > 0 ? data().putts / data().count : null;
+                          const pct = () => (avg() !== null ? (avg()! / 3) * 100 : 0);
+
+                          return (
+                            <div class="flex items-center gap-3">
+                              <div class="text-[11px] text-slate-400 w-14 shrink-0">{bucket} ft</div>
+                              <div class="flex-1">
+                                <PctBar pct={pct()} color="bg-teal-500" height={6} />
+                              </div>
+                              <div class="text-sm font-bold text-white w-10 text-right">
+                                {avg() !== null ? avg()!.toFixed(2) : '—'}
+                              </div>
+                              <div class="text-[10px] text-slate-600 w-10">
+                                {data() ? `(${data().count})` : ''}
+                              </div>
                             </div>
-                            <For each={val.clubStats}>
-                                {(club) => (
-                                    <div class="grid grid-cols-12 items-center py-2 border-b border-white/5 last:border-0">
-                                        <div class="col-span-5 font-bold text-white">{club.name}</div>
-                                        <div class="col-span-3 text-center text-slate-400">{club.usageCount}</div>
-                                        <div class="col-span-4 text-right">
-                                            <Show when={club.fairwayData} fallback={<span class="text-slate-600">-</span>}>
-                                                {(fd) => {
-                                                    const pct = Math.round((fd().hits / fd().attempts) * 100);
-                                                    let color = "text-white";
-                                                    if(pct >= 60) color = "text-emerald-400";
-                                                    else if(pct >= 40) color = "text-amber-400";
-                                                    else color = "text-red-400";
-                                                    
-                                                    return <span class={`font-mono font-bold ${color}`}>{pct}%</span>
-                                                }}
-                                            </Show>
-                                        </div>
-                                    </div>
-                                )}
-                            </For>
-                            <Show when={val.clubStats.length === 0}>
-                                <div class="text-center text-slate-500 py-4 text-sm">No club data tracked yet.</div>
-                            </Show>
-                        </div>
-                    </section>
+                          );
+                        }}
+                      </For>
+                    </div>
+                  </Card>
+                </section>
 
-                    {/* Off the Tee */}
-                    <section>
-                        <h2 class="text-lg font-bold text-white mb-3">Off the Tee</h2>
-                        <div class="bg-slate-800 p-5 rounded-xl border border-white/5">
-                            <div class="flex items-center justify-between mb-6">
-                                <div>
-                                    <div class="text-3xl font-black text-white">
-                                        {val.fairways.total ? Math.round((val.fairways.hit / val.fairways.total) * 100) : 0}%
-                                    </div>
-                                    <div class="text-xs text-slate-400 font-bold uppercase">Fairways Hit</div>
-                                </div>
+                {/* ── Around the Green ─────────────────────────────── */}
+                <section>
+                  <SectionHeader>Around the Green</SectionHeader>
+                  <div class="grid grid-cols-3 gap-3">
+                    <StatCard
+                      title="Up & Down"
+                      value={`${s().up_and_down.pct.toFixed(1)}%`}
+                      sub={`${s().up_and_down.successes}/${s().up_and_down.attempts}`}
+                      trend={s().up_and_down.pct >= 50 ? 'good' : 'neutral'}
+                    />
+                    <StatCard
+                      title="Sand Save"
+                      value={`${s().sand_save.pct.toFixed(1)}%`}
+                      sub={`${s().sand_save.successes}/${s().sand_save.attempts}`}
+                      trend={s().sand_save.pct >= 50 ? 'good' : 'neutral'}
+                    />
+                    <StatCard
+                      title="Scrambling"
+                      value={`${s().scrambling.pct.toFixed(1)}%`}
+                      sub={`${s().scrambling.successes}/${s().scrambling.attempts}`}
+                      trend={s().scrambling.pct >= 50 ? 'good' : 'neutral'}
+                    />
+                  </div>
+                </section>
+
+                {/* ── Score Trend ───────────────────────────────────── */}
+                <Show when={s().rounds.length >= 3}>
+                  <section>
+                    <SectionHeader>Score Trend</SectionHeader>
+                    <Card>
+                      <div class="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-3">
+                        Score to par (oldest → newest)
+                      </div>
+                      <Sparkline
+                        values={[...s().rounds].reverse().map((r) => r.score_to_par)}
+                        color="#10b981"
+                        height={64}
+                      />
+                      <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+                        <span>{s().rounds[s().rounds.length - 1]?.date}</span>
+                        <span>{s().rounds[0]?.date}</span>
+                      </div>
+                    </Card>
+                  </section>
+                </Show>
+
+                {/* ── Club Performance ──────────────────────────────── */}
+                <Show when={s().club_stats.length > 0}>
+                  <section>
+                    <SectionHeader>Club Performance</SectionHeader>
+                    <Card>
+                      <div class="grid grid-cols-12 text-[10px] font-bold text-slate-500 uppercase tracking-wider pb-2 border-b border-white/5 mb-1">
+                        <div class="col-span-5">Club</div>
+                        <div class="col-span-3 text-center">Uses</div>
+                        <div class="col-span-4 text-right">FW %</div>
+                      </div>
+                      <For each={s().club_stats}>
+                        {(club) => {
+                          const pct = club.fairway_data?.pct ?? null;
+                          const color =
+                            pct === null ? 'text-slate-600'
+                            : pct >= 60 ? 'text-emerald-400'
+                            : pct >= 40 ? 'text-amber-400'
+                            : 'text-red-400';
+                          return (
+                            <div class="grid grid-cols-12 items-center py-2.5 border-b border-white/5 last:border-0">
+                              <div class="col-span-5 font-semibold text-white text-sm leading-tight">
+                                {club.name}
+                                <span class="text-[10px] text-slate-500 font-normal ml-1">{club.type}</span>
+                              </div>
+                              <div class="col-span-3 text-center text-slate-400 text-sm">{club.usage_count}</div>
+                              <div class="col-span-4 text-right">
+                                <span class={`font-bold font-mono text-sm ${color}`}>
+                                  {pct !== null ? `${pct.toFixed(0)}%` : '—'}
+                                </span>
+                              </div>
                             </div>
-                            
-                            <div class="space-y-4">
-                                <div class="relative pt-6">
-                                    <div class="flex text-xs font-bold text-slate-400 mb-2 justify-between">
-                                        <span>Left Miss</span>
-                                        <span>Right Miss</span>
-                                    </div>
-                                    <div class="h-4 bg-slate-700 rounded-full flex overflow-hidden">
-                                        <div class="bg-amber-500 h-full" style={{ width: `${val.fairways.total ? (val.fairways.missLeft / val.fairways.total) * 100 : 0}%` }}></div>
-                                        <div class="bg-emerald-500 h-full" style={{ width: `${val.fairways.total ? (val.fairways.hit / val.fairways.total) * 100 : 0}%` }}></div>
-                                        <div class="bg-amber-500 h-full" style={{ width: `${val.fairways.total ? (val.fairways.missRight / val.fairways.total) * 100 : 0}%` }}></div>
-                                    </div>
-                                    <div class="flex justify-between text-[10px] text-slate-500 mt-1">
-                                        <span>{val.fairways.total ? Math.round((val.fairways.missLeft / val.fairways.total) * 100) : 0}%</span>
-                                        <span>{val.fairways.total ? Math.round((val.fairways.missRight / val.fairways.total) * 100) : 0}%</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </section>
+                          );
+                        }}
+                      </For>
+                    </Card>
+                  </section>
+                </Show>
 
-                    {/* Approach */}
-                    <section>
-                        <h2 class="text-lg font-bold text-white mb-3">Approach</h2>
-                        <div class="bg-slate-800 p-5 rounded-xl border border-white/5">
-                             <div class="flex items-center justify-between mb-6">
-                                <div>
-                                    <div class="text-3xl font-black text-white">
-                                        {val.gir.total ? Math.round((val.gir.hit / val.gir.total) * 100) : 0}%
-                                    </div>
-                                    <div class="text-xs text-slate-400 font-bold uppercase">Green in Reg (GIR)</div>
-                                </div>
-                            </div>
+                {/* ── Per-Round Table ───────────────────────────────── */}
+                <Show when={s().rounds.length > 0}>
+                  <section>
+                    <SectionHeader>Round Breakdown</SectionHeader>
+                    <div class="overflow-x-auto -mx-4 px-4">
+                      <table class="w-full text-sm min-w-[560px]">
+                        <thead>
+                          <tr class="text-[10px] text-slate-500 font-bold uppercase tracking-wider border-b border-white/5">
+                            <th class="pb-2 text-left">Date</th>
+                            <th class="pb-2 text-left">Course</th>
+                            <th class="pb-2 text-right">Score</th>
+                            <th class="pb-2 text-right">+/-</th>
+                            <th class="pb-2 text-right">GIR</th>
+                            <th class="pb-2 text-right">FW</th>
+                            <th class="pb-2 text-right">Putts</th>
+                            <th class="pb-2 text-right">SG:P</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          <For each={s().rounds}>
+                            {(r) => (
+                              <tr class="border-b border-white/5 hover:bg-white/2 transition-colors">
+                                <td class="py-2.5 text-slate-400 text-xs whitespace-nowrap">{r.date}</td>
+                                <td class="py-2.5 text-white font-medium max-w-[100px] truncate">{r.course_name}</td>
+                                <td class="py-2.5 text-right text-white font-bold">{r.score}</td>
+                                <td class={`py-2.5 text-right font-bold ${toParColor(r.score_to_par)}`}>
+                                  {fmtToPar(r.score_to_par)}
+                                </td>
+                                <td class="py-2.5 text-right text-slate-300">{r.gir_pct.toFixed(0)}%</td>
+                                <td class="py-2.5 text-right text-slate-300">{r.fairway_pct.toFixed(0)}%</td>
+                                <td class="py-2.5 text-right text-slate-300">{r.total_putts}</td>
+                                <td class={`py-2.5 text-right font-mono font-bold ${sgColor(r.sg_putting)}`}>
+                                  {r.sg_putting !== null
+                                    ? (r.sg_putting >= 0 ? '+' : '') + r.sg_putting.toFixed(1)
+                                    : '—'}
+                                </td>
+                              </tr>
+                            )}
+                          </For>
+                        </tbody>
+                      </table>
+                    </div>
+                    <div class="mt-2 text-[10px] text-slate-600 text-right">
+                      SG:P = Strokes Gained: Putting vs PGA Tour baseline
+                    </div>
+                  </section>
+                </Show>
 
-                            <div class="pt-2 border-t border-white/5">
-                                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 mt-2">Proximity to Hole</h3>
-                                <ProgressBar label="0-10 ft" value={val.approach.proximity['0-10']} max={val.gir.hit} color="bg-emerald-400" />
-                                <ProgressBar label="10-15 ft" value={val.approach.proximity['10-15']} max={val.gir.hit} color="bg-emerald-500" />
-                                <ProgressBar label="15-30 ft" value={val.approach.proximity['15-30']} max={val.gir.hit} color="bg-teal-500" />
-                                <ProgressBar label="30-45 ft" value={val.approach.proximity['30-45']} max={val.gir.hit} color="bg-teal-600" />
-                                <ProgressBar label="45+ ft" value={val.approach.proximity['45+']} max={val.gir.hit} color="bg-slate-500" />
-                            </div>
-                        </div>
-                    </section>
-
-                    {/* Putting */}
-                    <section>
-                        <h2 class="text-lg font-bold text-white mb-3">Putting</h2>
-                        <div class="grid grid-cols-2 gap-3 mb-3">
-                            <StatCard 
-                                title="3-Putt %" 
-                                value={`${val.putting.totalHoles ? Math.round((val.putting.threePutts / val.putting.totalHoles) * 100) : 0}%`} 
-                            />
-                            <StatCard 
-                                title="Avg Putts" 
-                                value={`${(val.putting.threePutts / val.putting.totalHoles * 36).toFixed(1)}`}
-                                subtext="per round (est)"
-                            />
-                        </div>
-
-                        <div class="bg-slate-800 p-5 rounded-xl border border-white/5">
-                            <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4">Avg Putts by Distance</h3>
-                            <div class="space-y-3">
-                                {Object.entries(val.putting.puttsByProx).map(([range, data]: [string, any]) => (
-                                    <div class="flex justify-between items-center">
-                                        <span class="text-sm font-medium text-slate-300">{range} ft</span>
-                                        <div class="flex items-center gap-3">
-                                            <div class="h-1.5 w-24 bg-slate-700 rounded-full overflow-hidden">
-                                                <div 
-                                                    class="h-full bg-emerald-500 rounded-full" 
-                                                    style={{ width: `${Math.min(100, (data.count > 0 ? (data.putts / data.count) / 3 * 100 : 0))}%` }}
-                                                ></div>
-                                            </div>
-                                            <span class="text-sm font-bold text-white w-8 text-right">
-                                                {data.count > 0 ? (data.putts / data.count).toFixed(1) : '-'}
-                                            </span>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    </section>
-
-                </div>
+              </div>
             );
-        }}
+          }}
+        </Show>
       </Show>
     </div>
   );

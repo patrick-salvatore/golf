@@ -6,6 +6,7 @@ defmodule GolfStatsServer.Bag.Club do
     field(:name, :string)
     field(:type, :string)
     belongs_to(:user, GolfStatsServer.Accounts.User)
+    belongs_to(:club_definition, GolfStatsServer.Bag.ClubDefinition)
 
     timestamps(type: :utc_datetime)
   end
@@ -13,8 +14,9 @@ defmodule GolfStatsServer.Bag.Club do
   @doc false
   def changeset(club, attrs) do
     club
-    |> cast(attrs, [:name, :type, :user_id])
-    |> validate_required([:name, :type, :user_id])
-    |> unique_constraint([:user_id, :name])
+    |> cast(attrs, [:name, :type, :user_id, :club_definition_id])
+    |> validate_required([:user_id, :club_definition_id])
+    |> unique_constraint([:user_id, :club_definition_id])
+    |> foreign_key_constraint(:club_definition_id)
   end
 end

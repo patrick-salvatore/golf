@@ -1,13 +1,29 @@
-import { Show } from 'solid-js';
+import { createMemo, Show } from 'solid-js';
 import { ApproachInput } from '~/components/approach_input';
+import { ChipsInput } from '~/components/chip_input';
 import { ClubSelector } from '~/components/club_selector';
 import { FairwayInput } from '~/components/fairway_input';
-import { HoleMap } from '~/components/hole_map';
+import { PenaltyDrops } from '~/components/penalty_drops_input';
 import { PuttInput } from '~/components/putt_input';
 import { RecoveryInput } from '~/components/recovery_input';
 import { ScoreInput } from '~/components/score_input';
 
 export const HoleInputForm = (props: any) => {
+  const currentScore = createMemo(() => {
+    const savedTotal = props.round.holes
+      .filter((h: any) => h.holeNumber !== props.round.currentHoleNum)
+      .reduce((acc: number, h: any) => acc + (h.score - h.par), 0);
+
+    const score = savedTotal + (props.holeInput.score - props.holeInput.par);
+    if (score === 0) {
+      return 'E';
+    } else if (score > 0) {
+      return `+${score}`;
+    }
+
+    return score;
+  });
+
   return (
     <div class="flex-1 flex flex-col pb-8">
       {/* Header */}
@@ -16,7 +32,7 @@ export const HoleInputForm = (props: any) => {
           <div class="flex items-center gap-3">
             <button
               onClick={props.onEndRound}
-              class="w-8 h-8 flex items-center justify-center rounded-full bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white transition-colors"
+              class="w-8 h-8 flex items-center justify-center rounded-full bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white transition-colors rotate-180"
               title="End Round"
             >
               <svg
@@ -42,133 +58,122 @@ export const HoleInputForm = (props: any) => {
               </span>
             </div>
           </div>
-          <div class="text-right">
-            <span class="text-xs text-slate-400 block">Total</span>
-            <span class="font-mono font-bold text-white text-lg">
-              {props.round.holes.reduce((acc: number, h: any) => acc + h.score, 0) +
-                (props.holeInput.score - props.holeInput.par)}
-            </span>
+          <div class="flex items-center gap-3">
+            <div class="text-right">
+              <span class="text-xs text-slate-400 block">Total</span>
+              <span class="font-mono font-bold text-white text-lg">
+                {currentScore()}
+              </span>
+            </div>
+            <button
+              onClick={props.onOpenScorecard}
+              class="w-9 h-9 flex items-center justify-center rounded-full bg-slate-800 hover:bg-slate-700 border border-white/10 transition-colors"
+              title="View scorecard"
+            >
+              {/* Table/grid icon */}
+              <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18M10 3v18M14 3v18M3 6a3 3 0 013-3h12a3 3 0 013 3v12a3 3 0 01-3 3H6a3 3 0 01-3-3V6z" />
+              </svg>
+            </button>
           </div>
         </div>
       </div>
 
-      {/* View Toggle */}
-      <div class="flex justify-center my-4 gap-2">
-        <button
-          onClick={() => props.setTracker('inputViewMode', 'score')}
-          class={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${
-            props.tracker.inputViewMode === 'score'
-              ? 'bg-emerald-500 text-white'
-              : 'bg-slate-800 text-slate-400'
-          }`}
-        >
-          Score
-        </button>
-        <button
-          onClick={() => props.setTracker('inputViewMode', 'map')}
-          class={`px-4 py-2 rounded-lg text-sm font-bold transition-colors ${
-            props.tracker.inputViewMode === 'map'
-              ? 'bg-emerald-500 text-white'
-              : 'bg-slate-800 text-slate-400'
-          }`}
-        >
-          Map
-        </button>
-      </div>
-
       <div class="flex-1 overflow-y-auto p-4 max-w-md mx-auto w-full space-y-6">
-        <Show when={props.tracker.inputViewMode === 'map'}>
-          <HoleMap
-            holeDef={
-              props.round.holeDefinitions.find(
-                (h: any) => h.holeNumber === props.round.currentHoleNum,
-              ) || null
+        <ScoreInput
+          par={() => props.holeInput.par}
+          setPar={(v) =>
+            props.setHoleInput(
+              'par',
+              typeof v === 'function' ? v(props.holeInput.par) : v,
+            )
+          }
+          score={() => props.holeInput.score}
+          setScore={(v) =>
+            props.setHoleInput(
+              'score',
+              typeof v === 'function' ? v(props.holeInput.score) : v,
+            )
+          }
+        />
+
+        <div class="card p-0 overflow-hidden bg-transparent border-none shadow-none">
+          <div class="flex justify-between items-baseline mb-2 px-1">
+            <label class="text-slate-400 text-xs font-bold uppercase tracking-wider">
+              Club Sequence
+            </label>
+          </div>
+          <ClubSelector
+            clubs={props.clubs}
+            clubCounts={props.holeInput.clubCounts}
+            onClubSelect={props.addClubToHole}
+            onClubRemove={props.removeClubFromHole}
+          />
+        </div>
+
+        <Show when={props.holeInput.par > 3}>
+          <FairwayInput
+            status={() => props.holeInput.fairwayStatus}
+            setStatus={(v) =>
+              props.setHoleInput(
+                'fairwayStatus',
+                typeof v === 'function' ? v(props.holeInput.fairwayStatus) : v,
+              )
             }
-            userLat={props.tracker.userLat}
-            userLng={props.tracker.userLng}
           />
         </Show>
 
-        <Show when={props.tracker.inputViewMode === 'score'}>
-          <div class="card p-0 overflow-hidden bg-transparent border-none shadow-none">
-            <div class="flex justify-between items-baseline mb-2 px-1">
-              <label class="text-slate-400 text-xs font-bold uppercase tracking-wider">
-                Club Sequence
-              </label>
-              <span class="text-[10px] text-slate-500 font-mono">
-                {props.holeInput.selectedClubs.map((c: any) => c.name).join(' → ')}
-              </span>
-            </div>
-            <ClubSelector
-              clubs={props.clubs}
-              selectedClubs={props.holeInput.selectedClubs}
-              onClubSelect={props.addClubToHole}
-            />
-          </div>
+        <PenaltyDrops
+          penaltyDrops={() => props.holeInput.penaltyDrops}
+          setPenaltyDrops={(v) =>
+            props.setHoleInput(
+              'penaltyDrops',
+              typeof v === 'function' ? v(props.holeInput.penaltyDrops) : v,
+            )
+          }
+        />
 
-          <ScoreInput
-            par={() => props.holeInput.par}
-            setPar={(v) =>
-              props.setHoleInput(
-                'par',
-                typeof v === 'function' ? v(props.holeInput.par) : v,
-              )
-            }
-            score={() => props.holeInput.score}
-            setScore={(v) =>
-              props.setHoleInput(
-                'score',
-                typeof v === 'function' ? v(props.holeInput.score) : v,
-              )
-            }
-          />
+        <ApproachInput
+          girStatus={() => props.holeInput.girStatus}
+          setGirStatus={(v) =>
+            props.setHoleInput(
+              'girStatus',
+              typeof v === 'function' ? v(props.holeInput.girStatus) : v,
+            )
+          }
+          proximity={() => props.holeInput.proximity}
+          setProximity={(v) =>
+            props.setHoleInput(
+              'proximity',
+              typeof v === 'function' ? v(props.holeInput.proximity) : v,
+            )
+          }
+        />
 
-          <Show when={props.holeInput.par > 3}>
-            <FairwayInput
-              status={() => props.holeInput.fairwayStatus}
-              setStatus={(v) =>
-                props.setHoleInput(
-                  'fairwayStatus',
-                  typeof v === 'function'
-                    ? v(props.holeInput.fairwayStatus)
-                    : v,
-                )
-              }
-            />
-          </Show>
+        <RecoveryInput
+          fairwayBunker={() => props.holeInput.fairwayBunker}
+          setFairwayBunker={(v) =>
+            props.setHoleInput(
+              'fairwayBunker',
+              typeof v === 'function' ? v(props.holeInput.fairwayBunker) : v,
+            )
+          }
+          greensideBunker={() => props.holeInput.greensideBunker}
+          setGreensideBunker={(v) =>
+            props.setHoleInput(
+              'greensideBunker',
+              typeof v === 'function' ? v(props.holeInput.greensideBunker) : v,
+            )
+          }
+        />
 
-          <ApproachInput
-            girStatus={() => props.holeInput.girStatus}
-            setGirStatus={(v) =>
+        <div class="grid grid-cols-2 gap-4">
+          <ChipsInput
+            chips={() => props.holeInput.chips}
+            setChips={(v) =>
               props.setHoleInput(
-                'girStatus',
-                typeof v === 'function' ? v(props.holeInput.girStatus) : v,
-              )
-            }
-            proximity={() => props.holeInput.proximity}
-            setProximity={(v) =>
-              props.setHoleInput(
-                'proximity',
-                typeof v === 'function' ? v(props.holeInput.proximity) : v,
-              )
-            }
-          />
-
-          <RecoveryInput
-            fairwayBunker={() => props.holeInput.fairwayBunker}
-            setFairwayBunker={(v) =>
-              props.setHoleInput(
-                'fairwayBunker',
-                typeof v === 'function' ? v(props.holeInput.fairwayBunker) : v,
-              )
-            }
-            greensideBunker={() => props.holeInput.greensideBunker}
-            setGreensideBunker={(v) =>
-              props.setHoleInput(
-                'greensideBunker',
-                typeof v === 'function'
-                  ? v(props.holeInput.greensideBunker)
-                  : v,
+                'chips',
+                typeof v === 'function' ? v(props.holeInput.chips) : v,
               )
             }
           />
@@ -182,7 +187,7 @@ export const HoleInputForm = (props: any) => {
               )
             }
           />
-        </Show>
+        </div>
       </div>
 
       {/* Footer */}

@@ -1,20 +1,25 @@
 import { For, Show } from 'solid-js';
 import { A, useNavigate } from '@solidjs/router';
 import { useAppContext } from '~/context/app_provider';
-import { RoundStore } from '~/lib/stores';
+import { Trash2 } from '~/components/ui/icons';
+import { showConfirm } from '~/lib/dialog';
 
 export default function Home() {
   const navigate = useNavigate();
-  const { pastRounds, activeRound, syncRound } = useAppContext();
+  const { pastRounds, activeRound, mutations } = useAppContext();
 
-  const handleEndRound = async (e: Event, roundId: number) => {
+  const handleEndRound = (e: Event, roundId: number) => {
     e.preventDefault();
     e.stopPropagation();
 
-    if (confirm('Are you sure you want to end this round?')) {
-      await RoundStore.update(roundId, { endedAt: new Date().toISOString() });
-      await syncRound(roundId);
-    }
+    showConfirm('This will mark the round as complete and sync it to the server.', {
+      title: 'End Round',
+      confirmLabel: 'End Round',
+      destructive: true,
+      onConfirm: async () => {
+        await mutations.rounds.endRound.mutate(roundId);
+      },
+    });
   };
 
   return (
@@ -28,7 +33,7 @@ export default function Home() {
       </header>
 
       {/* Main Action */}
-      <div class="grid grid-cols-2 gap-4 mb-12">
+      <div class="grid gap-4 mb-12">
         <Show
           when={activeRound()}
           fallback={
@@ -68,7 +73,7 @@ export default function Home() {
         >
           {/* Resume Round Card */}
           <A
-            href={`/track/${activeRound().id}?mode=playing`}
+            href={`/track/${activeRound()!.id}?mode=playing`}
             class="group relative block w-full overflow-hidden rounded-3xl p-[2px] col-span-2"
           >
             <div class="absolute inset-0 bg-gradient-to-r from-amber-500 to-orange-500 opacity-70 group-hover:opacity-100 transition-opacity blur-lg animate-pulse"></div>
@@ -81,14 +86,14 @@ export default function Home() {
                   </span>
                 </div>
                 <span class="block text-xl font-bold text-white truncate max-w-[200px]">
-                  {activeRound().courseName}
+                  {activeRound()!.courseName}
                 </span>
                 <span class="text-slate-400 text-sm font-medium">
                   Tap to resume
                 </span>
               </div>
 
-              <div class="flex flex-col items-end gap-2">
+              <div class="flex items-end gap-2">
                 <div class="h-10 w-10 rounded-full bg-amber-500/20 flex items-center justify-center text-amber-400 group-hover:bg-amber-500 group-hover:text-white transition-all">
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -113,10 +118,10 @@ export default function Home() {
                 </div>
 
                 <button
-                  onClick={(e) => handleEndRound(e, activeRound().id!)}
-                  class="text-xs text-slate-500 hover:text-red-400 font-medium underline decoration-slate-700 underline-offset-2 hover:decoration-red-400 transition-all z-10"
+                  onClick={(e) => handleEndRound(e, activeRound()!.id!)}
+                  class="h-10 w-10 rounded-full bg-red-500/20 flex items-center justify-center text-amber-400 group-hover:bg-red-400 group-hover:text-white transition-all"
                 >
-                  End Round
+                  <Trash2 />
                 </button>
               </div>
             </div>
@@ -125,7 +130,7 @@ export default function Home() {
 
         <A
           href="/stats"
-          class="group relative block w-full overflow-hidden rounded-3xl p-[2px]"
+          class="group relative block w-full overflow-hidden rounded-3xl p-[2px] col-span-2"
         >
           <div class="absolute inset-0 bg-gradient-to-r from-blue-500 to-indigo-500 opacity-70 group-hover:opacity-100 transition-opacity blur-lg"></div>
           <div class="relative bg-slate-900 rounded-[22px] p-5 flex items-center justify-between border border-white/10 group-hover:bg-slate-800 transition-colors h-full">
@@ -151,39 +156,6 @@ export default function Home() {
               </div>
               <span class="text-blue-400 text-xs font-medium">
                 View your trends
-              </span>
-            </div>
-          </div>
-        </A>
-
-        <A
-          href="/courses"
-          class="group relative block w-full overflow-hidden rounded-3xl p-[2px]"
-        >
-          <div class="absolute inset-0 bg-gradient-to-r from-purple-500 to-pink-500 opacity-70 group-hover:opacity-100 transition-opacity blur-lg"></div>
-          <div class="relative bg-slate-900 rounded-[22px] p-5 flex items-center justify-between border border-white/10 group-hover:bg-slate-800 transition-colors h-full">
-            <div class="text-left">
-              <div class="flex space-x-1 items-center justify-center mb-2">
-                <div class="h-8 w-8 rounded-full bg-purple-500/20 flex items-center justify-center text-purple-400 group-hover:bg-purple-500 group-hover:text-white transition-all">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    class="h-4 w-4"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-                    />
-                  </svg>
-                </div>
-                <span class="text-lg font-bold text-white">Builder</span>
-              </div>
-              <span class="text-purple-400 text-xs font-medium">
-                Create courses
               </span>
             </div>
           </div>
@@ -221,7 +193,7 @@ export default function Home() {
                       <span class="text-xs font-medium text-slate-400 bg-slate-800 px-2 py-0.5 rounded-full">
                         {round.date}
                       </span>
-                      {!round.syncStatus && (
+                      {round.notSynced && (
                         <span class="text-[10px] font-bold text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-full flex items-center gap-1">
                           Unsynced
                         </span>

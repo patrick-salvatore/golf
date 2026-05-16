@@ -2,6 +2,7 @@ import { createSignal, createEffect, Show, For } from 'solid-js';
 import { A, useNavigate } from '@solidjs/router';
 import * as courseApi from '~/api/courses';
 import { db } from '~/lib/db';
+import { showAlert, showConfirm } from '~/lib/dialog';
 
 type Course = {
   id: number;
@@ -30,33 +31,33 @@ export default function CourseManager() {
   const drafts = () => courses().filter(c => c.status === 'draft');
   const published = () => courses().filter(c => c.status === 'published');
 
-  const handleDeleteCourse = async (course: Course, event: Event) => {
-    event.stopPropagation(); // Prevent navigation when clicking delete
-    
-    if (!confirm(`Are you sure you want to delete "${course.name}"?`)) {
-      return;
-    }
+  const handleDeleteCourse = (course: Course, event: Event) => {
+    event.stopPropagation();
 
-    try {
-      if (course.status === 'draft') {
-        // Draft courses: delete from IndexedDB only
-        await db.courses.where('id').equals(course.id).delete();
-        // Also delete related hole definitions
-        await db.hole_definitions.where('courseId').equals(course.id).delete();
-      } else {
-        // Published courses: delete from both DB and IndexedDB
-        await courseApi.deleteCourse(course.id);
-        await db.courses.where('serverId').equals(course.id).delete();
-        // Also delete related hole definitions
-        await db.hole_definitions.where('courseId').equals(course.id).delete();
-      }
-
-      // Update the local state to remove the deleted course
-      setCourses(courses().filter(c => c.id !== course.id));
-    } catch (error) {
-      console.error('Failed to delete course:', error);
-      alert('Failed to delete course. Please try again.');
-    }
+    showConfirm(`Delete "${course.name}"? This cannot be undone.`, {
+      title: 'Delete Course',
+      confirmLabel: 'Delete',
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          if (course.status === 'draft') {
+            await db.courses.where('id').equals(course.id).delete();
+            await db.hole_definitions.where('courseId').equals(course.id).delete();
+          } else {
+            await courseApi.deleteCourse(course.id);
+            await db.courses.where('serverId').equals(course.id).delete();
+            await db.hole_definitions.where('courseId').equals(course.id).delete();
+          }
+          setCourses(courses().filter(c => c.id !== course.id));
+        } catch (error) {
+          console.error('Failed to delete course:', error);
+          showAlert('Failed to delete course. Please try again.', {
+            title: 'Error',
+            variant: 'error',
+          });
+        }
+      },
+    });
   };
 
   return (

@@ -1,21 +1,13 @@
 import Dexie, { type EntityTable } from 'dexie';
 import { UnifiedHoleFeatures } from '~/pages/course_creator/types';
 
-export const SyncStatus = {
-  PENDING: 0,
-  SYNCED: 1,
-  MODIFIED: 2,
-  DELETED: 3,
-} as const;
-export type SyncStatusType = (typeof SyncStatus)[keyof typeof SyncStatus];
-
 /* ─────────────────────────────────────────────
    Base Entity
 ────────────────────────────────────────────── */
 type BaseEntity = {
-  id?: number; // Local Dexie ID
-  serverId?: number; // Server-assigned ID after sync
-  syncStatus: SyncStatusType;
+  id?: number; // Local Dexie auto-increment ID
+  serverId?: number; // Server-assigned ID — used for PUT /entity/:serverId
+  notSynced?: boolean; // true = has local changes not yet pushed to server
 };
 
 /* ─────────────────────────────────────────────
@@ -28,6 +20,7 @@ export type User = BaseEntity & {
 export type Club = BaseEntity & {
   name: string;
   type: string;
+  clubDefinitionId?: number;
 };
 
 export type ClubDefinition = {
@@ -62,7 +55,6 @@ export type HoleDefinition = BaseEntity & {
   par: number;
   handicap: number;
 
-  // Pin positions (preserved for backward compatibility)
   lat?: number;
   lng?: number;
   front_lat?: number;
@@ -70,10 +62,9 @@ export type HoleDefinition = BaseEntity & {
   back_lat?: number;
   back_lng?: number;
 
-  // NEW: Unified features with stable IDs
   features?: UnifiedHoleFeatures;
 
-  // DEPRECATED: Legacy fields for migration
+  // DEPRECATED: Legacy fields
   hazards?: any;
   geo_features?: any;
   trajectory?: GeoJSON.LineString | null;
@@ -87,6 +78,7 @@ export type Round = BaseEntity & {
   courseName: string;
   createdAt?: string;
   endedAt?: string;
+  active: boolean; // true while round is in progress
 };
 
 export type GIRStatus = 'hit' | 'long' | 'short' | 'left' | 'right';
@@ -98,24 +90,14 @@ export type Hole = BaseEntity & {
   par: number;
   score: number;
   putts: number;
+  chips: number;
+  penaltyDrops: number;
   fairwayStatus?: FairwayStatus;
   girStatus?: GIRStatus;
   fairwayBunker: boolean;
   greensideBunker: boolean;
   proximityToHole?: number;
-
   clubIds?: number[];
-};
-
-export type SyncQueueItem = {
-  id?: number;
-  entity: 'round' | 'hole' | 'club' | 'course' | 'holeDefinition';
-  entityId: number;
-  operation: 'create' | 'update' | 'delete';
-  payload: unknown;
-  createdAt: string;
-  attempts: number;
-  lastError?: string;
 };
 
 export type UndoRedoStackItem = {
@@ -125,14 +107,12 @@ export type UndoRedoStackItem = {
   stackType: 'undo' | 'redo';
   state: GeoJSON.FeatureCollection;
   holeMetadata: {
-    // Pin positions
     lat?: number;
     lng?: number;
     front_lat?: number;
     front_lng?: number;
     back_lat?: number;
     back_lng?: number;
-    // Tee boxes
     tee_boxes?: Array<{
       name: string;
       color: string;
@@ -140,12 +120,11 @@ export type UndoRedoStackItem = {
       lat: number;
       lng: number;
     }>;
-    // Basic hole info
     par?: number;
     handicap?: number;
   };
   timestamp: number;
-  sequenceIndex: number; // For maintaining stack order
+  sequenceIndex: number;
 };
 
 /* ─────────────────────────────────────────────
@@ -163,39 +142,23 @@ const db = new Dexie('GolfStatsDB') as Dexie & {
   rounds: EntityTable<Round, 'id'>;
   holes: EntityTable<Hole, 'id'>;
 
-  syncQueue: EntityTable<SyncQueueItem, 'id'>;
   undoRedoStacks: EntityTable<UndoRedoStackItem, 'id'>;
 };
 
 /* ─────────────────────────────────────────────
-   Dexie Schema Definition
+   Schema Versions
 ────────────────────────────────────────────── */
-
 db.version(1).stores({
-  // Auth
-  users: '++id, username, serverId, syncStatus',
-
-  // Clubs
-  clubs: '++id, serverId, name, type, syncStatus',
+  users: '++id, username, serverId, notSynced',
+  clubs: '++id, serverId, name, type, notSynced',
   club_definitions: '++id, name, type, category, default_selected',
-
-  // Courses
-  courses: '++id, serverId, name, status, syncStatus',
-
-  // Hole Definitions (normalized)
+  courses: '++id, serverId, name, status, notSynced',
   hole_definitions:
-    '++id, courseId, holeNumber, [courseId+holeNumber], serverId, syncStatus',
-
-  // Rounds + Holes
-  rounds: '++id, courseId, serverId, date, syncStatus',
+    '++id, courseId, holeNumber, [courseId+holeNumber], serverId, notSynced',
+  rounds: '++id, courseId, serverId, date, notSynced, active',
+  // &[roundId+holeNumber] = unique compound index
   holes:
-    '++id, roundId, holeNumber, [roundId+holeNumber], serverId, syncStatus',
-
-  // Sync
-  syncQueue: '++id, entity, entityId, [entity+entityId], createdAt, operation',
-  
-  // Undo/Redo stacks for map drawing
-  undoRedoStacks: '++id, [courseId+holeNumber+stackType], courseId, holeNumber, stackType, timestamp, sequenceIndex',
+    '++id, roundId, holeNumber, &[roundId+holeNumber], serverId, notSynced',
 });
 
 export { db };

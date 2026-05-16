@@ -1,7 +1,7 @@
 import { createStore } from 'solid-js/store';
 import { For, Show, onMount, type JSX } from 'solid-js';
 import { useNavigate, useLocation } from '@solidjs/router';
-import { ClubStore } from '~/lib/stores';
+import { ClubsLocalStore } from '~/lib/local';
 import {
   DriverIcon,
   WoodIcon,
@@ -35,7 +35,7 @@ const getIcon = (
 
 type OnboardingStore = {
   isLoading: boolean;
-  selectedClubs: Set<string>;
+  selectedClubIds: Set<number>;
   availableClubs: Record<string, ClubDefinition[]>;
   isSubmitting: boolean;
   error: string;
@@ -46,7 +46,7 @@ const Onboarding = () => {
   const location = useLocation();
   const [onboaringStore, setOnboardingStore] = createStore<OnboardingStore>({
     isLoading: false,
-    selectedClubs: new Set(),
+    selectedClubIds: new Set(),
     availableClubs: {},
     isSubmitting: false,
     error: '',
@@ -58,8 +58,8 @@ const Onboarding = () => {
     try {
       setOnboardingStore('isLoading', true);
 
-      const currentClubs = await ClubStore.getAll();
-      const definitions = await ClubStore.getClubDefinitions();
+      const currentClubs = await ClubsLocalStore.getAll();
+      const definitions = await ClubsLocalStore.getClubDefinitions();
 
       if (!isEditMode() && currentClubs.length > 0) {
         navigate('/', { replace: true });
@@ -67,19 +67,21 @@ const Onboarding = () => {
       }
 
       if (currentClubs.length > 0) {
-        const existingSet = new Set<string>();
+        const existingSet = new Set<number>();
         currentClubs.forEach((club) => {
-          existingSet.add(club.name);
-        });
-        setOnboardingStore('selectedClubs', existingSet);
-      } else {
-        const defaults = new Set<string>();
-        definitions.forEach((club) => {
-          if (club.default_selected) {
-            defaults.add(club.name);
+          if (club.clubDefinitionId) {
+            existingSet.add(club.clubDefinitionId);
           }
         });
-        setOnboardingStore('selectedClubs', defaults);
+        setOnboardingStore('selectedClubIds', existingSet);
+      } else {
+        const defaults = new Set<number>();
+        definitions.forEach((club) => {
+          if (club.default_selected && club.id) {
+            defaults.add(club.id);
+          }
+        });
+        setOnboardingStore('selectedClubIds', defaults);
       }
 
       const grouped = definitions.reduce(
@@ -105,33 +107,26 @@ const Onboarding = () => {
     }
   });
 
-  const toggleClub = (clubName: string) => {
-    const current = new Set(onboaringStore.selectedClubs);
-    if (current.has(clubName)) {
-      current.delete(clubName);
+  const toggleClub = (clubId: number) => {
+    const current = new Set(onboaringStore.selectedClubIds);
+    if (current.has(clubId)) {
+      current.delete(clubId);
     } else {
-      current.add(clubName);
+      current.add(clubId);
     }
-    setOnboardingStore('selectedClubs', current);
+    setOnboardingStore('selectedClubIds', current);
   };
 
   const handleSubmit = async () => {
     setOnboardingStore('isSubmitting', true);
 
-    const allDefs = Object.values(onboaringStore.availableClubs).flat();
-
-    const bagToCreate = allDefs
-      .filter((c) => onboaringStore.selectedClubs.has(c.name))
-      .reduce(
-        (acc, club) => ({ ...acc, [club.name]: club.type }),
-        {} as Record<string, string>,
-      );
+    const clubDefinitionIds = Array.from(onboaringStore.selectedClubIds);
 
     try {
       if (isEditMode()) {
-        await ClubStore.updateBag(bagToCreate);
+        await ClubsLocalStore.updateBag(clubDefinitionIds);
       } else {
-        await ClubStore.createBag(bagToCreate);
+        await ClubsLocalStore.createBag(clubDefinitionIds);
       }
       // Reload to trigger AuthProvider to pick up new user
       navigate('/', { replace: true });
@@ -175,11 +170,10 @@ const Onboarding = () => {
                     {(club) => {
                       const Icon = getIcon(club.type);
                       const isSelected = () =>
-                        onboaringStore.selectedClubs.has(club.name);
-
+                        club.id !== undefined && onboaringStore.selectedClubIds.has(club.id);
                       return (
                         <button
-                          onClick={() => toggleClub(club.name)}
+                          onClick={() => club.id && toggleClub(club.id)}
                           class={`
                               relative group p-4 rounded-xl border transition-all duration-200 flex flex-col items-center gap-3
                               ${
@@ -234,7 +228,7 @@ const Onboarding = () => {
               onClick={handleSubmit}
               disabled={
                 onboaringStore.isSubmitting ||
-                onboaringStore.selectedClubs.size === 0
+                onboaringStore.selectedClubIds.size === 0
               }
               class="w-full btn-primary disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
@@ -243,7 +237,7 @@ const Onboarding = () => {
                 fallback={
                   <span>
                     {isEditMode() ? 'Update Bag' : 'Complete Setup'} (
-                    {onboaringStore.selectedClubs.size} clubs)
+                    {onboaringStore.selectedClubIds.size} clubs)
                   </span>
                 }
               >

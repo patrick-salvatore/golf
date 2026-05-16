@@ -23,12 +23,12 @@ export default function ActiveRoundBanner() {
             <div class="flex justify-between items-center">
               <div>
                 <span class="block font-bold text-white text-lg leading-tight">
-                  {activeRound().courseName}
+                  {activeRound()!.courseName}
                 </span>
-                <span class="text-slate-400 text-xs">{activeRound().date}</span>
+                <span class="text-slate-400 text-xs">{activeRound()!.date}</span>
               </div>
               <A
-                href={`/track/${activeRound().id}?mode=playing`}
+                href={`/track/${activeRound()!.id}?mode=playing`}
                 class="bg-emerald-500 hover:bg-emerald-400 text-white text-sm font-bold px-4 py-2 rounded-lg transition-colors shadow-lg shadow-emerald-900/20"
               >
                 Resume

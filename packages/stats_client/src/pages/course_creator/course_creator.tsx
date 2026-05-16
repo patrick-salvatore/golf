@@ -9,7 +9,8 @@ import {
   Show,
 } from 'solid-js';
 import { useNavigate, useParams } from '@solidjs/router';
-import { CourseStore } from '~/lib/stores';
+import { CoursesLocalStore } from '~/lib/local';
+import { showAlert, showConfirm } from '~/lib/dialog';
 import MapEditor, { MapEditorRef } from './map_editor';
 import { FeatureType, UnifiedHoleFeatures } from './types';
 import { HoleMetadata } from './map_drawing_manager';
@@ -27,7 +28,7 @@ import {
   courseCreatorActions,
   type Hole,
 } from './course_creator_store';
-import { type LocalCourse } from '~/lib/stores';
+import { type LocalCourse } from '~/lib/local';
 
 const DEFAULT_HOLES: Hole[] = Array.from({ length: 18 }, (_, i) => ({
   holeNumber: i + 1,
@@ -67,7 +68,7 @@ export default function CourseCreator() {
       courseCreatorActions.setLoading(true);
       try {
         const id = parseInt(params.id);
-        const data = await CourseStore.getById(id);
+        const data = await CoursesLocalStore.getById(id);
 
         if (data) {
           courseCreatorActions.setCourse(ensureHoles(data));
@@ -75,7 +76,7 @@ export default function CourseCreator() {
         }
 
         try {
-          const serverCourse = await CourseStore.fetchById(id);
+          const serverCourse = await CoursesLocalStore.fetchById(id);
           if (serverCourse) {
             courseCreatorActions.setCourse(ensureHoles(serverCourse));
           }
@@ -393,22 +394,28 @@ export default function CourseCreator() {
     deleteHoleFeature(courseCreatorState.selectedHoleNum, featureId);
   };
 
-  const handlePublish = async () => {
-    if (!confirm('Finish and publish this course? This cannot be undone.')) {
-      return;
-    }
+  const handlePublish = () => {
     const _course = courseCreatorState.course;
     if (!_course?.id) return;
-    try {
-      courseCreatorActions.setLoading(true);
-      await CourseStore.publish(_course.id);
-      navigate('/');
-    } catch (e) {
-      console.error(e);
-      alert('Failed to publish course. Please try again.');
-    } finally {
-      courseCreatorActions.setLoading(false);
-    }
+    showConfirm('Finish and publish this course? This cannot be undone.', {
+      title: 'Publish Course',
+      confirmLabel: 'Publish',
+      onConfirm: async () => {
+        try {
+          courseCreatorActions.setLoading(true);
+          await CoursesLocalStore.publish(_course.id!);
+          navigate('/');
+        } catch (e) {
+          console.error(e);
+          showAlert('Failed to publish course. Please try again.', {
+            title: 'Publish Failed',
+            variant: 'error',
+          });
+        } finally {
+          courseCreatorActions.setLoading(false);
+        }
+      },
+    });
   };
 
   const handleEscape = () => {
@@ -895,12 +902,15 @@ export default function CourseCreator() {
                           trajectory &&
                           courseCreatorState.mapMode !== 'draw'
                         ) {
-                          if (confirm('Delete the existing trajectory?')) {
-                            deleteHoleFeature(
+                          showConfirm('Delete the existing trajectory?', {
+                            title: 'Delete Trajectory',
+                            confirmLabel: 'Delete',
+                            destructive: true,
+                            onConfirm: () => deleteHoleFeature(
                               courseCreatorState.selectedHoleNum,
                               trajectory.id,
-                            );
-                          }
+                            ),
+                          });
                         } else {
                           courseCreatorActions.setMapMode('draw');
                           courseCreatorActions.setDrawTool('trajectory');

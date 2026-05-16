@@ -60,8 +60,8 @@ export default function History() {
           <For each={paginatedRounds()}>
             {(round) => (
               <A
-                href={`/track?id=${round.id}`}
-                class="card flex justify-between items-center group hover:bg-slate-800/80 transition-colors border border-white/5 cursor-pointer block"
+                href={`/track/${round.id}`}
+                class="card flex justify-between items-center group hover:bg-slate-800/80 transition-colors border border-white/5 cursor-pointer"
               >
                 <div>
                   <h3 class="font-bold text-lg text-white group-hover:text-emerald-400 transition-colors">

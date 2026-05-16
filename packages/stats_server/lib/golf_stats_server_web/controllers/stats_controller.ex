@@ -5,9 +5,33 @@ defmodule GolfStatsServerWeb.StatsController do
 
   action_fallback(GolfStatsServerWeb.FallbackController)
 
-  def dashboard(conn, _params) do
+  @doc """
+  GET /api/stats
+
+  Query params:
+    - rounds=N        — limit to last N completed rounds (e.g. 5, 10, 20)
+    - per_round=true  — include per-round breakdown array in response
+  """
+  def dashboard(conn, params) do
     user = conn.assigns.current_user
-    stats = Stats.get_dashboard_stats(user)
+
+    limit =
+      case Map.get(params, "rounds") do
+        nil ->
+          nil
+
+        v ->
+          case Integer.parse(v) do
+            {n, _} when n > 0 -> n
+            _ -> nil
+          end
+      end
+
+    per_round = Map.get(params, "per_round") in ["true", "1", true]
+
+    opts = [limit_rounds: limit, per_round: per_round]
+
+    stats = Stats.get_dashboard_stats(user, opts)
     json(conn, %{data: stats})
   end
 end

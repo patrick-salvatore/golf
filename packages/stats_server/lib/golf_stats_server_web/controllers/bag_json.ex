@@ -11,11 +11,12 @@ defmodule GolfStatsServerWeb.BagJSON do
     %{data: club_json(club)}
   end
 
-  defp club_json(%Club{id: id, name: name, type: type}) do
+  defp club_json(%Club{} = club) do
     %{
-      id: id,
-      name: name,
-      type: type
+      id: club.id,
+      name: club.name,
+      type: club.type,
+      club_definition_id: club.club_definition_id
     }
   end
 end

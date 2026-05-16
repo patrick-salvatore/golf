@@ -7,7 +7,7 @@ import {
   type JSX,
   Show,
 } from 'solid-js';
-import { UserStore , LocalUser} from '~/lib/stores';
+import { UsersLocalStore, type LocalUser } from '~/lib/local';
 import * as userApi from '~/api/users';
 
 interface AuthContextValue {
@@ -29,19 +29,19 @@ export function AuthProvider(props: AuthProviderProps) {
   const [isLoading, setIsLoading] = createSignal(true);
 
   const setUser = async (newUser: LocalUser) => {
-    await UserStore.saveUser(newUser);
+    await UsersLocalStore.saveUser(newUser);
     setUserSignal(newUser);
   };
 
   const logout = async () => {
-    await UserStore.clearUser();
+    await UsersLocalStore.clearUser();
     setUserSignal(null);
   };
 
   // Load user on mount and verify with server
   createEffect(async () => {
     try {
-      const storedUser = await UserStore.getUser();
+      const storedUser = await UsersLocalStore.getUser();
 
       if (storedUser) {
         try {
@@ -50,7 +50,7 @@ export function AuthProvider(props: AuthProviderProps) {
         } catch (error: unknown) {
           const axiosError = error as { response?: { status?: number } };
           if (axiosError.response?.status === 401) {
-            await UserStore.clearUser();
+            await UsersLocalStore.clearUser();
             setUserSignal(null);
           } else {
             setUserSignal(storedUser);

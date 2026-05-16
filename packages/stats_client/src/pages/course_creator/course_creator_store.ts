@@ -1,5 +1,5 @@
 import { createStore } from 'solid-js/store';
-import { type LocalCourse, CourseStore } from '~/lib/stores';
+import { CoursesLocalStore, type LocalCourse } from '~/lib/local';
 import {
   MapMode,
   DrawTool,
@@ -123,7 +123,7 @@ export const courseCreatorActions = {
         : data;
 
       try {
-        await CourseStore.upsertHole(course.id, holeNum, persistData as any);
+        await CoursesLocalStore.upsertHole(course.id, holeNum, persistData as any);
       } catch (error) {
         console.error('Failed to update hole:', error);
         

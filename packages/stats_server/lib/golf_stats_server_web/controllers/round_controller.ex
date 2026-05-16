@@ -43,4 +43,18 @@ defmodule GolfStatsServerWeb.RoundController do
       send_resp(conn, :no_content, "")
     end
   end
+
+  def stats(conn, %{"id" => id}) do
+    user = conn.assigns.current_user
+    round = Stats.get_round!(id)
+
+    if round.user_id != user.id do
+      conn
+      |> put_status(:forbidden)
+      |> json(%{error: "forbidden"})
+    else
+      data = Stats.compute_round_stats(round)
+      json(conn, %{data: data})
+    end
+  end
 end

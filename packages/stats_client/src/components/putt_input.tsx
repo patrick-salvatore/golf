@@ -7,14 +7,14 @@ interface PuttInputProps {
 
 export const PuttInput: Component<PuttInputProps> = (props) => {
   return (
-    <div class="card flex flex-col items-center">
+    <div class="card flex flex-col items-center justify-center py-6">
       <label class="text-slate-400 text-xs font-bold uppercase tracking-wider mb-4">
         Putts
       </label>
-      <div class="flex items-center space-x-6">
+      <div class="flex items-center space-x-4">
         <button
           onClick={() => props.setPutts((p) => Math.max(0, p - 1))}
-          class="w-12 h-12 rounded-xl bg-slate-800 text-white hover:bg-slate-700 flex items-center justify-center font-bold text-xl active:bg-slate-600 transition-colors border border-white/5"
+          class="w-10 h-10 rounded-xl bg-slate-800 text-white hover:bg-slate-700 flex items-center justify-center font-bold text-xl active:bg-slate-600 transition-colors"
         >
           -
         </button>
@@ -23,7 +23,7 @@ export const PuttInput: Component<PuttInputProps> = (props) => {
         </span>
         <button
           onClick={() => props.setPutts((p) => p + 1)}
-          class="w-12 h-12 rounded-xl bg-slate-800 text-white hover:bg-slate-700 flex items-center justify-center font-bold text-xl active:bg-slate-600 transition-colors border border-white/5"
+          class="w-10 h-10 rounded-xl bg-slate-800 text-white hover:bg-slate-700 flex items-center justify-center font-bold text-xl active:bg-slate-600 transition-colors"
         >
           +
         </button>

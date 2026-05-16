@@ -11,6 +11,8 @@ defmodule GolfStatsServer.Hole do
     # Deprecated in favor of gir_status but kept for now
     field(:gir, :boolean, default: false)
     field(:putts, :integer)
+    field(:chips, :integer)
+    field(:penalty_drops, :integer)
 
     field(:fairway_status, :string)
     field(:gir_status, :string)
@@ -28,12 +30,15 @@ defmodule GolfStatsServer.Hole do
   def changeset(hole, attrs) do
     hole
     |> cast(attrs, [
+      :round_id,
       :hole_number,
       :par,
       :score,
       :fairway_hit,
       :gir,
       :putts,
+      :chips,
+      :penalty_drops,
       :fairway_status,
       :gir_status,
       :fairway_bunker,
@@ -41,6 +46,7 @@ defmodule GolfStatsServer.Hole do
       :proximity_to_hole,
       :club_ids
     ])
-    |> validate_required([:hole_number, :par, :score, :putts])
+    |> validate_required([:round_id, :hole_number, :par, :score, :putts])
+    |> foreign_key_constraint(:round_id)
   end
 end

@@ -1,27 +1,32 @@
 import { Router, Route, Navigate } from '@solidjs/router';
 import { lazy, type JSX } from 'solid-js';
 import { AuthProvider } from './context/auth_provider';
+import { OnboardingProvider } from './context/onboarding_provider';
 import { AppProvider } from './context/app_provider';
 import Header from './components/header';
+import InstallPrompt from './pwa/install_prompt';
+import UpdatePrompt from './pwa/update_prompt';
+import { Dialog } from './components/dialog';
+import Login from './pages/login';
 
 const Home = lazy(() => import('./pages/home'));
 const RoundTracker = lazy(() => import('./pages/round_tracker/round_tracker'));
 const History = lazy(() => import('./pages/history'));
 const Dashboard = lazy(() => import('./pages/dashboard'));
 const Bag = lazy(() => import('./pages/bag'));
-const CourseCreatorForm = lazy(() => import('./pages/course_creator/create_course_form'));
-const CourseCreator = lazy(() => import('./pages/course_creator/course_creator'));
-const CourseManager = lazy(() => import('./pages/course_manager'));
-
-const Login = lazy(() => import('./pages/login'));
+const Onboarding = lazy(() => import('./pages/onboarding'));
 
 // Layout for authenticated users
 const AuthenticatedLayout = (props: { children?: JSX.Element }) => {
   return (
     <AppProvider>
-      <Header />
-      {props.children}
-      {/* <SyncStatus /> */}
+      <OnboardingProvider fallback={<Onboarding />}>
+        <Header />
+        {props.children}
+        <InstallPrompt />
+        <UpdatePrompt />
+        <Dialog />
+      </OnboardingProvider>
     </AppProvider>
   );
 };
@@ -36,9 +41,6 @@ const AuthenticatedApp = () => {
       <Route path="/track/:id" component={RoundTracker} />
       <Route path="/history" component={History} />
       <Route path="/stats" component={Dashboard} />
-      <Route path="/courses" component={CourseManager} />
-      <Route path="/courses/new" component={CourseCreatorForm} />
-      <Route path="/courses/:id/edit" component={CourseCreator} />
       <Route path="*param" component={() => <Navigate href="/" />} />
     </Router>
   );

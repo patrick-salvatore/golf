@@ -20,6 +20,7 @@ defmodule GolfStatsServerWeb.Router do
     pipe_through([:api, :auth])
 
     resources("/rounds", RoundController, except: [:new, :edit])
+    get("/rounds/:id/stats", RoundController, :stats)
     resources("/courses", CourseController, except: [:new, :edit])
     resources("/holes", HoleController, except: [:new, :edit])
 

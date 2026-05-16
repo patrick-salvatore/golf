@@ -1,5 +1,5 @@
 import { type Component, Show } from 'solid-js';
-import type { LocalClub } from '~/lib/stores';
+import type { LocalClub } from '~/lib/reactive';
 import { ClubDisplay } from './club_display';
 
 // Hole type matching round_summary

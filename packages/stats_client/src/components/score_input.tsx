@@ -35,7 +35,7 @@ export const ScoreInput: Component<ScoreInputProps> = (props) => {
             {props.par()}
           </span>
           <button
-            onClick={() => props.setPar((p) => Math.min(6, p + 1))}
+            onClick={() => props.setPar((p) => Math.min(5, p + 1))}
             class="w-10 h-10 rounded-full bg-slate-800 text-white hover:bg-slate-700 flex items-center justify-center font-bold text-xl active:bg-slate-600 transition-colors"
           >
             +

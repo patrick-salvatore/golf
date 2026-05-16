@@ -11,10 +11,10 @@ defmodule GolfStatsServerWeb.BagController do
     render(conn, :index, clubs: clubs)
   end
 
-  def create(conn, %{"bag" => bag_params}) do
+  def create(conn, %{"club_definition_ids" => club_definition_ids}) do
     user = conn.assigns.current_user
 
-    case Bag.create_bag(user, bag_params) do
+    case Bag.create_bag(user, club_definition_ids) do
       {:ok, clubs} ->
         conn
         |> put_status(:created)
@@ -28,10 +28,10 @@ defmodule GolfStatsServerWeb.BagController do
     end
   end
 
-  def update(conn, %{"bag" => bag_params}) do
+  def update(conn, %{"club_definition_ids" => club_definition_ids}) do
     user = conn.assigns.current_user
 
-    case Bag.replace_bag(user, bag_params) do
+    case Bag.replace_bag(user, club_definition_ids) do
       {:ok, clubs} ->
         render(conn, :index, clubs: clubs)
 

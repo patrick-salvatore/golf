@@ -6,6 +6,10 @@
   "workspaces": [
     "packages/*"
   ],
+  "resolutions": {
+    "sharp": "^0.33.5",
+    "sharp-ico": "^0.1.5"
+  },
   "scripts": {
     "install:all": "pnpm install",
     "build:all": "pnpm -r run build",
@@ -34,9 +38,11 @@
 
     "stats:install": "pnpm --filter stats_client install && cd packages/stats_server && mix deps.get",
     "stats:client:dev": "pnpm --filter stats_client run dev",
+    "stats:db:seed": "cd packages/stats_server && mix run priv/repo/seeds.exs",
     "stats:server:dev": "cd packages/stats_server && mix phx.server",
     "stats:dev": "npm run stats:server:dev & npm run stats:client:dev",
     "stats:build": "pnpm --filter stats_client run build",
+    "stats:db:view": "make -C packages/sqlite_viewer build && packages/sqlite_viewer/bin/server packages/stats_server/golf_stats_server_dev.db",
 
     "lidar:install": "cd packages/lidar_visualizer_backend && uv sync && pnpm --filter lidar_visualizer_frontend install",
     "lidar:backend:install": "cd packages/lidar_visualizer_backend && uv sync",
