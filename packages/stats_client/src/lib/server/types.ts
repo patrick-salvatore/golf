@@ -29,7 +29,6 @@ export type ServerHole = {
   fairway_bunker: boolean;
   greenside_bunker: boolean;
   proximity_to_hole?: number;
-  club_ids?: number[];
 };
 
 export type ServerClub = {

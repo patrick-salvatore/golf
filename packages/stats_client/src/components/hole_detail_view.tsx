@@ -1,6 +1,4 @@
 import { type Component, Show } from 'solid-js';
-import type { LocalClub } from '~/lib/reactive';
-import { ClubDisplay } from './club_display';
 
 // Hole type matching round_summary
 interface Hole {
@@ -15,13 +13,11 @@ interface Hole {
   fairwayBunker: boolean;
   greensideBunker: boolean;
   proximityToHole?: number;
-  clubIds?: number[];
 }
 
 interface HoleDetailViewProps {
   hole: Hole;
   holes: Hole[];
-  clubs: LocalClub[];
   courseName: string;
   onBack: () => void;
   onNavigate: (holeNumber: number) => void;
@@ -148,9 +144,6 @@ export const HoleDetailView: Component<HoleDetailViewProps> = (props) => {
             </div>
           </div>
         </div>
-
-        {/* Clubs Used */}
-        <ClubDisplay clubs={props.clubs} clubIds={props.hole.clubIds} />
 
         {/* Off the Tee (only for par 4 and 5) */}
         <Show when={props.hole.par > 3}>

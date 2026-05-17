@@ -1,7 +1,6 @@
 import { A } from '@solidjs/router';
-import { createSignal, For, Show } from 'solid-js';
 import type { Component, Accessor, Setter } from 'solid-js';
-import { CoursesLocalStore, type LocalCourse } from '~/lib/local';
+import type{ LocalCourse } from '~/lib/local';
 
 // Use LocalCourse for the Course type
 type Course = LocalCourse;
@@ -13,30 +12,9 @@ interface RoundSetupProps {
 }
 
 export const RoundSetup: Component<RoundSetupProps> = (props) => {
-  const [results, setResults] = createSignal<Course[]>([]);
-  const [showResults, setShowResults] = createSignal(false);
-
   const handleSearch = async (e: InputEvent) => {
     const val = (e.currentTarget as HTMLInputElement).value;
     props.setCourseName(val);
-
-    if (val.length > 2) {
-      try {
-        const res = await CoursesLocalStore.search(val);
-        setResults(res);
-        setShowResults(true);
-      } catch (err) {
-        console.error(err);
-      }
-    } else {
-      setShowResults(false);
-    }
-  };
-
-  const selectCourse = (course: Course) => {
-    props.setCourseName(course.name);
-    setShowResults(false);
-    props.onStart(course);
   };
 
   return (
@@ -95,24 +73,6 @@ export const RoundSetup: Component<RoundSetupProps> = (props) => {
           onInput={handleSearch}
           autofocus
         />
-
-        <Show when={showResults() && results().length > 0}>
-          <div class="absolute w-full mt-2 bg-slate-800 rounded-xl shadow-xl border border-slate-700 max-h-60 overflow-y-auto z-50">
-            <For each={results()}>
-              {(course) => (
-                <button
-                  class="w-full text-left p-4 hover:bg-slate-700 border-b border-slate-700/50 last:border-0 transition-colors"
-                  onClick={() => selectCourse(course)}
-                >
-                  <div class="font-bold text-white">{course.name}</div>
-                  <div class="text-xs text-slate-400">
-                    {course.city}, {course.state}
-                  </div>
-                </button>
-              )}
-            </For>
-          </div>
-        </Show>
       </div>
 
       <button

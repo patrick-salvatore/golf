@@ -40,7 +40,6 @@ export const HolesLocalStore = {
         fairwayBunker: hole.fairwayBunker,
         greensideBunker: hole.greensideBunker,
         proximityToHole: hole.proximityToHole,
-        clubIds: hole.clubIds ? [...hole.clubIds] : [],
         notSynced: true,
       };
       await db.holes.update(existing.id!, changes);
@@ -66,7 +65,6 @@ export const HolesLocalStore = {
           await db.holes.update(existing.id!, {
             ...hole,
             roundId,
-            clubIds: hole.clubIds ? [...hole.clubIds] : [],
             notSynced: true,
           });
         } else {

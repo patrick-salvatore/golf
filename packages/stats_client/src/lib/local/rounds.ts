@@ -35,7 +35,6 @@ function buildServerPayload(round: LocalRound) {
     fairway_bunker: h.fairwayBunker,
     greenside_bunker: h.greensideBunker,
     proximity_to_hole: h.proximityToHole,
-    club_ids: h.clubIds,
   }));
 
   return {
@@ -300,7 +299,6 @@ export const RoundsLocalStore = {
                   fairwayBunker: h.fairway_bunker,
                   greensideBunker: h.greenside_bunker,
                   proximityToHole: h.proximity_to_hole,
-                  clubIds: h.club_ids,
                   notSynced: false,
                 };
 
@@ -352,7 +350,6 @@ export const RoundsLocalStore = {
                       fairwayBunker: h.fairway_bunker,
                       greensideBunker: h.greenside_bunker,
                       proximityToHole: h.proximity_to_hole,
-                      clubIds: h.club_ids,
                       notSynced: false,
                     }) as Hole,
                 ),

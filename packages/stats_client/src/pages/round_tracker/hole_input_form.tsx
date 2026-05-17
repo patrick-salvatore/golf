@@ -1,7 +1,6 @@
-import { createMemo, createEffect, Show } from 'solid-js';
+import { createMemo, Show } from 'solid-js';
 import { ApproachInput } from '~/components/approach_input';
 import { ChipsInput } from '~/components/chip_input';
-import { ClubSelector } from '~/components/club_selector';
 import { FairwayInput } from '~/components/fairway_input';
 import { PenaltyDrops } from '~/components/penalty_drops_input';
 import { PuttInput } from '~/components/putt_input';
@@ -9,23 +8,6 @@ import { RecoveryInput } from '~/components/recovery_input';
 import { ScoreInput } from '~/components/score_input';
 
 export const HoleInputForm = (props: any) => {
-  createEffect(() => {
-    const counts: Record<number, number> = props.holeInput.clubCounts;
-    const clubList: () => any[] = props.clubs ?? [];
-    // clubCounts is keyed by clubDefinitionId — look up by that field
-    const putterCount = Object.entries(counts)
-      .filter(([defIdStr]) => {
-        const defId = parseInt(defIdStr, 10);
-        const club = clubList().find((c: any) => c.clubDefinitionId === defId);
-        return club?.type?.toLowerCase() === 'putter';
-      })
-      .reduce((sum, [, n]) => sum + (n as number), 0);
-
-    if (putterCount > 0 && putterCount > props.holeInput.putts) {
-      props.setHoleInput('putts', putterCount);
-    }
-  });
-
   const currentScore = createMemo(() => {
     const savedTotal = props.round.holes
       .filter((h: any) => h.holeNumber !== props.round.currentHoleNum)
@@ -116,20 +98,6 @@ export const HoleInputForm = (props: any) => {
             )
           }
         />
-
-        <div class="card p-0 overflow-hidden bg-transparent border-none shadow-none">
-          <div class="flex justify-between items-baseline mb-2 px-1">
-            <label class="text-slate-400 text-xs font-bold uppercase tracking-wider">
-              Club Sequence
-            </label>
-          </div>
-          <ClubSelector
-            clubs={props.clubs}
-            clubCounts={props.holeInput.clubCounts}
-            onClubSelect={props.addClubToHole}
-            onClubRemove={props.removeClubFromHole}
-          />
-        </div>
 
         <Show when={props.holeInput.par > 3}>
           <FairwayInput

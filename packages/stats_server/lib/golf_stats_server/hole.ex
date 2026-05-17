@@ -19,7 +19,6 @@ defmodule GolfStatsServer.Hole do
     field(:fairway_bunker, :boolean, default: false)
     field(:greenside_bunker, :boolean, default: false)
     field(:proximity_to_hole, :integer)
-    field(:club_ids, {:array, :integer}, default: [])
 
     belongs_to(:round, GolfStatsServer.Round)
 
@@ -43,8 +42,7 @@ defmodule GolfStatsServer.Hole do
       :gir_status,
       :fairway_bunker,
       :greenside_bunker,
-      :proximity_to_hole,
-      :club_ids
+      :proximity_to_hole
     ])
     |> validate_required([:round_id, :hole_number, :par, :score, :putts])
     |> foreign_key_constraint(:round_id)

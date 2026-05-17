@@ -46,7 +46,7 @@ export const ClubsLocalStore = {
         id: generateTempId() - idx,
         name: def.name,
         type: def.type,
-        clubDefinitionId: def.id,
+        clubDefinitionId: def.id!,
         notSynced: true,
       }));
 
@@ -76,7 +76,8 @@ export const ClubsLocalStore = {
         id: generateTempId() - idx,
         name: def.name,
         type: def.type,
-        clubDefinitionId: def.id,
+        // def.id is always set here — these definitions were fetched by known IDs
+        clubDefinitionId: def.id!,
         notSynced: true,
       }));
 

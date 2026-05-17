@@ -207,7 +207,7 @@ defmodule GolfStatsServer.Stats do
 
     holes = Enum.flat_map(rounds, & &1.holes)
 
-    summary = compute_summary(rounds, holes, user)
+    summary = compute_summary(rounds, holes)
 
     result =
       if per_round_flag do
@@ -374,7 +374,7 @@ defmodule GolfStatsServer.Stats do
 
   # ── Lifetime summary ──────────────────────────────────────────────────────
 
-  defp compute_summary(rounds, holes, user) do
+  defp compute_summary(rounds, holes) do
     round_count = length(rounds)
     total_holes = length(holes)
 
@@ -495,9 +495,6 @@ defmodule GolfStatsServer.Stats do
     sand_saves = Enum.count(bunker_holes, &(&1.score <= &1.par))
     sand_save_pct = pct(sand_saves, length(bunker_holes))
 
-    # Club stats
-    club_stats = compute_club_stats(holes, user)
-
     %{
       round_count: round_count,
       total_holes: total_holes,
@@ -549,8 +546,7 @@ defmodule GolfStatsServer.Stats do
         pct: sand_save_pct,
         attempts: length(bunker_holes),
         successes: sand_saves
-      },
-      club_stats: club_stats
+      }
     }
   end
 

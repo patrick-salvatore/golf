@@ -61,7 +61,8 @@ export function AppProvider(props: { children: JSX.Element }) {
     try {
       // 1. Push any local changes that haven't reached the server yet
       await syncPending();
-      // 2. Pull fresh server state (skip records with notSynced:true)
+
+      // 2. Pull fresh server state
       await Promise.all([
         RoundsLocalStore.fetchFromServer(),
         ClubsLocalStore.fetchFromServer(),

@@ -93,18 +93,6 @@ export interface DashboardStats {
     successes: number;
   };
 
-  club_stats: Array<{
-    id: number;
-    name: string;
-    type: string;
-    usage_count: number;
-    fairway_data?: {
-      attempts: number;
-      hits: number;
-      pct: number;
-    } | null;
-  }>;
-
   rounds: PerRoundStats[];
 }
 

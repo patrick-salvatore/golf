@@ -97,7 +97,6 @@ export type Hole = BaseEntity & {
   fairwayBunker: boolean;
   greensideBunker: boolean;
   proximityToHole?: number;
-  clubIds?: number[];
 };
 
 export type UndoRedoStackItem = {
@@ -127,6 +126,15 @@ export type UndoRedoStackItem = {
   sequenceIndex: number;
 };
 
+/**
+ * Tracks which one-time data migrations have been applied for this user.
+ * Keyed by a unique string identifier so each migration runs exactly once.
+ */
+export type Migration = {
+  key: string;       // e.g. 'normalise_hole_club_ids_v1'
+  appliedAt: string; // ISO timestamp
+};
+
 /* ─────────────────────────────────────────────
    Dexie Instance
 ────────────────────────────────────────────── */
@@ -143,6 +151,8 @@ const db = new Dexie('GolfStatsDB') as Dexie & {
   holes: EntityTable<Hole, 'id'>;
 
   undoRedoStacks: EntityTable<UndoRedoStackItem, 'id'>;
+
+  migrations: EntityTable<Migration, 'key'>;
 };
 
 /* ─────────────────────────────────────────────
@@ -159,6 +169,12 @@ db.version(1).stores({
   // &[roundId+holeNumber] = unique compound index
   holes:
     '++id, roundId, holeNumber, &[roundId+holeNumber], serverId, notSynced',
+});
+
+// v2: adds the migrations table for tracking one-time data migrations.
+// Only new/changed tables need to be declared — all v1 tables carry forward.
+db.version(2).stores({
+  migrations: 'key',  // string primary key, not auto-increment
 });
 
 export { db };

@@ -517,44 +517,6 @@ export default function Dashboard() {
                   </section>
                 </Show>
 
-                {/* ── Club Performance ──────────────────────────────── */}
-                <Show when={s().club_stats.length > 0}>
-                  <section>
-                    <SectionHeader>Club Performance</SectionHeader>
-                    <Card>
-                      <div class="grid grid-cols-12 text-[10px] font-bold text-slate-500 uppercase tracking-wider pb-2 border-b border-white/5 mb-1">
-                        <div class="col-span-5">Club</div>
-                        <div class="col-span-3 text-center">Uses</div>
-                        <div class="col-span-4 text-right">FW %</div>
-                      </div>
-                      <For each={s().club_stats}>
-                        {(club) => {
-                          const pct = club.fairway_data?.pct ?? null;
-                          const color =
-                            pct === null ? 'text-slate-600'
-                            : pct >= 60 ? 'text-emerald-400'
-                            : pct >= 40 ? 'text-amber-400'
-                            : 'text-red-400';
-                          return (
-                            <div class="grid grid-cols-12 items-center py-2.5 border-b border-white/5 last:border-0">
-                              <div class="col-span-5 font-semibold text-white text-sm leading-tight">
-                                {club.name}
-                                <span class="text-[10px] text-slate-500 font-normal ml-1">{club.type}</span>
-                              </div>
-                              <div class="col-span-3 text-center text-slate-400 text-sm">{club.usage_count}</div>
-                              <div class="col-span-4 text-right">
-                                <span class={`font-bold font-mono text-sm ${color}`}>
-                                  {pct !== null ? `${pct.toFixed(0)}%` : '—'}
-                                </span>
-                              </div>
-                            </div>
-                          );
-                        }}
-                      </For>
-                    </Card>
-                  </section>
-                </Show>
-
                 {/* ── Per-Round Table ───────────────────────────────── */}
                 <Show when={s().rounds.length > 0}>
                   <section>

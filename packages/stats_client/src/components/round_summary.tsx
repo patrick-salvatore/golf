@@ -6,7 +6,6 @@ import {
   createResource,
   createEffect,
 } from 'solid-js';
-import type { LocalClub } from '~/lib/reactive';
 import { showConfirm } from '~/lib/dialog';
 import { getRoundStats, type SingleRoundStats } from '~/api/stats';
 
@@ -25,13 +24,11 @@ interface Hole {
   fairwayBunker: boolean;
   greensideBunker: boolean;
   proximityToHole?: number;
-  clubIds?: number[];
 }
 
 interface RoundSummaryProps {
   courseName: string;
   holes: Hole[];
-  clubs?: LocalClub[];
   isSynced: boolean;
   /** Server ID — defined once the round has been pushed. Triggers stats fetch. */
   serverId?: number;
