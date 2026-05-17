@@ -24,20 +24,26 @@ const getIcon = (type: string) => {
 interface ClubSelectorProps {
   clubs: Accessor<Club[]>;
   onClubSelect: (club: Club) => void;
-  onClubRemove?: (clubId: number) => void;
+  onClubRemove?: (clubDefinitionId: number) => void;
   clubCounts: Record<number, number>;
 }
 
 export const ClubSelector = (props: ClubSelectorProps) => {
-  // Ordered sequence of { name, clubId } entries — one entry per usage
+  // Sort clubs by clubDefinitionId for a stable, consistent display order
+  const sortedClubs = createMemo(() =>
+    props.clubs().slice().sort((a, b) => (a.clubDefinitionId ?? 0) - (b.clubDefinitionId ?? 0))
+  );
+
+  // Ordered sequence of { name, clubDefinitionId } entries — one entry per usage.
+  // clubCounts is keyed by clubDefinitionId.
   const sequence = createMemo(() => {
-    const items: { name: string; clubId: number }[] = [];
-    Object.entries(props.clubCounts).forEach(([clubIdStr, count]) => {
-      const clubId = parseInt(clubIdStr, 10);
-      const club = props.clubs().find((c: any) => c.id === clubId);
+    const items: { name: string; clubDefinitionId: number }[] = [];
+    Object.entries(props.clubCounts).forEach(([defIdStr, count]) => {
+      const defId = parseInt(defIdStr, 10);
+      const club = props.clubs().find((c) => c.clubDefinitionId === defId);
       if (club) {
         for (let i = 0; i < (count as number); i++) {
-          items.push({ name: club.name, clubId });
+          items.push({ name: club.name, clubDefinitionId: defId });
         }
       }
     });
@@ -46,13 +52,14 @@ export const ClubSelector = (props: ClubSelectorProps) => {
 
   return (
     <>
-      {/* Club picker grid */}
+      {/* Club picker grid — ordered by clubDefinitionId for stable layout */}
       <div class="w-full overflow-x-auto pb-4 scrollbar-hide">
         <div class="flex gap-3 px-1 min-w-min">
-          <For each={props.clubs()}>
+          <For each={sortedClubs()}>
             {(club) => {
               const Icon = getIcon(club.type);
-              const count = () => props.clubCounts[club.id!] || 0;
+              // clubCounts is keyed by clubDefinitionId
+              const count = () => props.clubCounts[club.clubDefinitionId!] || 0;
               const isSelected = () => count() > 0;
 
               return (
@@ -82,7 +89,7 @@ export const ClubSelector = (props: ClubSelectorProps) => {
             {(item, i) => (
               <>
                 <button
-                  onClick={() => props.onClubRemove?.(item.clubId)}
+                  onClick={() => props.onClubRemove?.(item.clubDefinitionId)}
                   class="flex items-center gap-1 bg-slate-700 hover:bg-red-500/20 border border-white/10 hover:border-red-500/40 text-slate-200 hover:text-red-400 text-xs font-semibold px-2.5 py-1 rounded-full transition-all active:scale-95 group"
                   title={`Remove ${item.name}`}
                 >

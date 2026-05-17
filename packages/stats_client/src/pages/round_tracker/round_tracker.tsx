@@ -24,19 +24,20 @@ import { HoleInputForm } from './hole_input_form';
 import { Scorecard } from './scorecard';
 import { validateHoleInput } from './validation';
 
-/** Count how many putter-type clubs appear in the current club sequence. */
+/** Count how many putter-type clubs appear in the current club sequence.
+ *  clubCounts is keyed by clubDefinitionId. */
 function computePutterCount(
   clubCounts: Record<number, number>,
   clubs: LocalClub[],
 ): number {
-  const putterIds = new Set(
+  const putterDefIds = new Set(
     clubs
       .filter((c) => c.type?.toLowerCase() === 'putter')
-      .map((c) => c.id)
+      .map((c) => c.clubDefinitionId)
       .filter((id): id is number => id !== undefined),
   );
   return Object.entries(clubCounts)
-    .filter(([idStr]) => putterIds.has(parseInt(idStr, 10)))
+    .filter(([idStr]) => putterDefIds.has(parseInt(idStr, 10)))
     .reduce((sum, [, count]) => sum + count, 0);
 }
 
@@ -139,11 +140,12 @@ export default function RoundTracker() {
     
 
   const buildHoleDataObj = (holeNum: number): Omit<LocalHole, 'id'> => {
+    // clubCounts is keyed by clubDefinitionId — store those as the stable IDs
     const clubIds: number[] = [];
-    Object.entries(holeInput.clubCounts).forEach(([clubIdStr, count]) => {
-      const clubId = parseInt(clubIdStr, 10);
+    Object.entries(holeInput.clubCounts).forEach(([defIdStr, count]) => {
+      const defId = parseInt(defIdStr, 10);
       for (let i = 0; i < count; i++) {
-        clubIds.push(clubId);
+        clubIds.push(defId);
       }
     });
 
@@ -192,10 +194,11 @@ export default function RoundTracker() {
       return;
     }
 
+    // hole.clubIds stores clubDefinitionId values — rebuild counts keyed by clubDefinitionId
     const clubCounts: Record<number, number> = {};
     if (hole.clubIds?.length) {
-      hole.clubIds.forEach((clubId) => {
-        clubCounts[clubId] = (clubCounts[clubId] || 0) + 1;
+      hole.clubIds.forEach((defId) => {
+        clubCounts[defId] = (clubCounts[defId] || 0) + 1;
       });
     }
 
@@ -533,30 +536,28 @@ export default function RoundTracker() {
   };
 
   const addClubToHole = (club: LocalClub) => {
-    if (!club.id) {
+    // Use clubDefinitionId as the stable key — unaffected by re-syncs that reassign local IDs
+    const defId = club.clubDefinitionId;
+    if (!defId) {
       return;
     }
 
     setHoleInput(
       produce((s) => {
-        const currentCount = s.clubCounts[club.id!] || 0;
-        if (currentCount > 0) {
-          s.clubCounts[club.id!] = currentCount + 1;
-        } else {
-          s.clubCounts[club.id!] = 1;
-        }
+        const currentCount = s.clubCounts[defId] || 0;
+        s.clubCounts[defId] = currentCount + 1;
       }),
     );
   };
 
-  const removeClubFromHole = (clubId: number) => {
+  const removeClubFromHole = (clubDefinitionId: number) => {
     setHoleInput(
       produce((s) => {
-        const currentCount = s.clubCounts[clubId] || 0;
+        const currentCount = s.clubCounts[clubDefinitionId] || 0;
         if (currentCount > 1) {
-          s.clubCounts[clubId] = currentCount - 1;
+          s.clubCounts[clubDefinitionId] = currentCount - 1;
         } else {
-          delete s.clubCounts[clubId];
+          delete s.clubCounts[clubDefinitionId];
         }
       }),
     );

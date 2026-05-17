@@ -20,7 +20,7 @@ export type User = BaseEntity & {
 export type Club = BaseEntity & {
   name: string;
   type: string;
-  clubDefinitionId?: number;
+  clubDefinitionId: number;
 };
 
 export type ClubDefinition = {

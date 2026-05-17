@@ -255,8 +255,8 @@ defmodule GolfStatsServer.Stats do
         end
       )
 
-    # Fairways
-    fw_holes = Enum.filter(holes, & &1.fairway_status)
+    # Fairways — par 3s are excluded (no fairway shot required)
+    fw_holes = Enum.filter(holes, &(&1.fairway_status && &1.par > 3))
     fw_hit = Enum.count(fw_holes, &(&1.fairway_status == "hit"))
     fw_left = Enum.count(fw_holes, &(&1.fairway_status == "left"))
     fw_right = Enum.count(fw_holes, &(&1.fairway_status == "right"))
@@ -396,8 +396,8 @@ defmodule GolfStatsServer.Stats do
     avg_par4 = avg_score_for_par(holes, 4)
     avg_par5 = avg_score_for_par(holes, 5)
 
-    # Fairways
-    fw_holes = Enum.filter(holes, & &1.fairway_status)
+    # Fairways — par 3s are excluded (no fairway shot required)
+    fw_holes = Enum.filter(holes, &(&1.fairway_status && &1.par > 3))
     fw_total = length(fw_holes)
     fw_hit = Enum.count(fw_holes, &(&1.fairway_status == "hit"))
     fw_left = Enum.count(fw_holes, &(&1.fairway_status == "left"))

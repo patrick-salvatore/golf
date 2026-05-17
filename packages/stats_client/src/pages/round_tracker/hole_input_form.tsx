@@ -9,15 +9,14 @@ import { RecoveryInput } from '~/components/recovery_input';
 import { ScoreInput } from '~/components/score_input';
 
 export const HoleInputForm = (props: any) => {
-  // Auto-normalize putts when putter strokes in the club sequence exceed
-  // the putts field. "max wins" — the higher value is taken as authoritative.
   createEffect(() => {
     const counts: Record<number, number> = props.holeInput.clubCounts;
     const clubList: () => any[] = props.clubs ?? [];
+    // clubCounts is keyed by clubDefinitionId — look up by that field
     const putterCount = Object.entries(counts)
-      .filter(([idStr]) => {
-        const id = parseInt(idStr, 10);
-        const club = clubList().find((c: any) => c.id === id);
+      .filter(([defIdStr]) => {
+        const defId = parseInt(defIdStr, 10);
+        const club = clubList().find((c: any) => c.clubDefinitionId === defId);
         return club?.type?.toLowerCase() === 'putter';
       })
       .reduce((sum, [, n]) => sum + (n as number), 0);

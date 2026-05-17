@@ -41,8 +41,14 @@ export const ClubDisplay: Component<ClubDisplayProps> = (props) => {
   const resolvedClubs = () => {
     if (!props.clubIds || props.clubIds.length === 0) return [];
     
+    // clubIds stores clubDefinitionId values (the stable identifier).
+    // Fall back to local id / serverId for any legacy data.
     return props.clubIds
-      .map((id) => props.clubs.find((c) => c.id === id || c.serverId === id))
+      .map((id) =>
+        props.clubs.find(
+          (c) => c.clubDefinitionId === id || c.id === id || c.serverId === id,
+        ),
+      )
       .filter((c): c is LocalClub => c !== undefined);
   };
 

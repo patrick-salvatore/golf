@@ -58,7 +58,7 @@ export const useRounds = {
 
 export const useClubs = {
   all: () =>
-    createDexieArrayQuery(() => db.clubs.toArray() as Promise<LocalClub[]>),
+    createDexieArrayQuery(() => db.clubs.toArray() as Promise<LocalClub[]>).sort((a,b) => a.clubDefinitionId - b.clubDefinitionId),
 
   byId: (id: number) =>
     createDexieSignalQuery(async () => (await db.clubs.get(id)) as LocalClub | undefined),
