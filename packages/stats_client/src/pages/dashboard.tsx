@@ -1,5 +1,5 @@
-import { createResource, createSignal, Show, For } from 'solid-js';
-import { A } from '@solidjs/router';
+import { createResource, createSignal, Show, For, createMemo } from 'solid-js';
+import { A, useNavigate } from '@solidjs/router';
 import * as statsApi from '~/api/stats';
 import type { TimeRange } from '~/api/stats';
 
@@ -205,7 +205,9 @@ function sgColor(n: number | null): string {
 // ── Main Dashboard ────────────────────────────────────────────────────────
 
 export default function Dashboard() {
+  const navigate = useNavigate();
   const [range, setRange] = createSignal<TimeRange>('last20');
+  const [selectedIds, setSelectedIds] = createSignal<Set<number>>(new Set());
 
   const [stats] = createResource(
     range,
@@ -218,6 +220,25 @@ export default function Dashboard() {
       }
     },
   );
+
+  const selectedCount = createMemo(() => selectedIds().size);
+
+  const toggleRound = (id: number) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else if (next.size < 4) {
+        next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const handleCompare = () => {
+    const ids = Array.from(selectedIds()).join(',');
+    navigate(`/stats/compare?ids=${ids}`);
+  };
 
   return (
     <div class="max-w-lg mx-auto p-4 pt-8 pb-24">
@@ -537,11 +558,17 @@ export default function Dashboard() {
                 {/* ── Per-Round Table ───────────────────────────────── */}
                 <Show when={s().rounds.length > 0}>
                   <section>
-                    <SectionHeader>Round Breakdown</SectionHeader>
+                    <div class="flex items-center justify-between mb-3">
+                      <h2 class="text-base font-bold text-white tracking-tight">Round Breakdown</h2>
+                      <span class="text-[10px] text-slate-500">
+                        Tap rows to compare (max 4)
+                      </span>
+                    </div>
                     <div class="overflow-x-auto -mx-4 px-4">
-                      <table class="w-full text-sm min-w-[560px]">
+                      <table class="w-full text-sm min-w-[540px]">
                         <thead>
                           <tr class="text-[10px] text-slate-500 font-bold uppercase tracking-wider border-b border-white/5">
+                            <th class="pb-2 w-8" />
                             <th class="pb-2 text-left">Date</th>
                             <th class="pb-2 text-left">Course</th>
                             <th class="pb-2 text-right">Score</th>
@@ -554,24 +581,50 @@ export default function Dashboard() {
                         </thead>
                         <tbody>
                           <For each={s().rounds}>
-                            {(r) => (
-                              <tr class="border-b border-white/5 hover:bg-white/2 transition-colors">
-                                <td class="py-2.5 text-slate-400 text-xs whitespace-nowrap">{r.date}</td>
-                                <td class="py-2.5 text-white font-medium max-w-[100px] truncate">{r.course_name}</td>
-                                <td class="py-2.5 text-right text-white font-bold">{r.score}</td>
-                                <td class={`py-2.5 text-right font-bold ${toParColor(r.score_to_par)}`}>
-                                  {fmtToPar(r.score_to_par)}
-                                </td>
-                                <td class="py-2.5 text-right text-slate-300">{r.gir_pct.toFixed(0)}%</td>
-                                <td class="py-2.5 text-right text-slate-300">{r.fairway_pct.toFixed(0)}%</td>
-                                <td class="py-2.5 text-right text-slate-300">{r.total_putts}</td>
-                                <td class={`py-2.5 text-right font-mono font-bold ${sgColor(r.sg_putting)}`}>
-                                  {r.sg_putting !== null
-                                    ? (r.sg_putting >= 0 ? '+' : '') + r.sg_putting.toFixed(1)
-                                    : '—'}
-                                </td>
-                              </tr>
-                            )}
+                            {(r) => {
+                              const isSelected = () => selectedIds().has(r.id);
+                              const isDisabled = () => !isSelected() && selectedCount() >= 4;
+                              return (
+                                <tr
+                                  onClick={() => !isDisabled() && toggleRound(r.id)}
+                                  class={`border-b border-white/5 transition-colors cursor-pointer ${
+                                    isSelected()
+                                      ? 'bg-emerald-500/10'
+                                      : isDisabled()
+                                        ? 'opacity-40 cursor-not-allowed'
+                                        : 'hover:bg-white/[0.02]'
+                                  }`}
+                                >
+                                  <td class="py-2.5 pl-1">
+                                    <div class={`w-4 h-4 rounded border flex items-center justify-center transition-all ${
+                                      isSelected()
+                                        ? 'bg-emerald-500 border-emerald-500'
+                                        : 'border-slate-600'
+                                    }`}>
+                                      <Show when={isSelected()}>
+                                        <svg class="w-2.5 h-2.5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
+                                        </svg>
+                                      </Show>
+                                    </div>
+                                  </td>
+                                  <td class="py-2.5 text-slate-400 text-xs whitespace-nowrap">{r.date}</td>
+                                  <td class="py-2.5 text-white font-medium max-w-[90px] truncate">{r.course_name}</td>
+                                  <td class="py-2.5 text-right text-white font-bold">{r.score}</td>
+                                  <td class={`py-2.5 text-right font-bold ${toParColor(r.score_to_par)}`}>
+                                    {fmtToPar(r.score_to_par)}
+                                  </td>
+                                  <td class="py-2.5 text-right text-slate-300">{r.gir_pct.toFixed(0)}%</td>
+                                  <td class="py-2.5 text-right text-slate-300">{r.fairway_pct.toFixed(0)}%</td>
+                                  <td class="py-2.5 text-right text-slate-300">{r.total_putts}</td>
+                                  <td class={`py-2.5 text-right font-mono font-bold ${sgColor(r.sg_putting)}`}>
+                                    {r.sg_putting !== null
+                                      ? (r.sg_putting >= 0 ? '+' : '') + r.sg_putting.toFixed(1)
+                                      : '—'}
+                                  </td>
+                                </tr>
+                              );
+                            }}
                           </For>
                         </tbody>
                       </table>
@@ -580,6 +633,37 @@ export default function Dashboard() {
                       SG:P = Strokes Gained: Putting vs PGA Tour baseline
                     </div>
                   </section>
+                </Show>
+
+                {/* ── Compare footer ───────────────────────────────── */}
+                <Show when={selectedCount() >= 2}>
+                  <div class="fixed bottom-0 inset-x-0 z-30 flex justify-center px-4 pb-6 pointer-events-none">
+                    <div class="w-full max-w-lg bg-slate-900 border border-white/10 rounded-2xl shadow-2xl px-4 py-3 flex items-center gap-3 pointer-events-auto">
+                      <div class="flex-1">
+                        <p class="text-sm font-bold text-white">
+                          {selectedCount()} rounds selected
+                        </p>
+                        <p class="text-[11px] text-slate-400">
+                          Tap Compare to see a side-by-side breakdown
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => setSelectedIds(new Set())}
+                        class="text-slate-400 hover:text-white text-xs px-2 py-1 rounded transition-colors"
+                      >
+                        Clear
+                      </button>
+                      <button
+                        onClick={handleCompare}
+                        class="bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-sm px-4 py-2 rounded-xl active:scale-95 transition-all flex items-center gap-1.5"
+                      >
+                        Compare
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                          <path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l6 6a1 1 0 010 1.414l-6 6a1 1 0 01-1.414-1.414L14.586 11H3a1 1 0 110-2h11.586l-4.293-4.293a1 1 0 010-1.414z" clip-rule="evenodd" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
                 </Show>
 
               </div>

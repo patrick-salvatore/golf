@@ -13,6 +13,7 @@ const Home = lazy(() => import('./pages/home'));
 const RoundTracker = lazy(() => import('./pages/round_tracker/round_tracker'));
 const History = lazy(() => import('./pages/history'));
 const Dashboard = lazy(() => import('./pages/dashboard'));
+const Compare = lazy(() => import('./pages/compare'));
 const Bag = lazy(() => import('./pages/bag'));
 const Onboarding = lazy(() => import('./pages/onboarding'));
 
@@ -41,6 +42,7 @@ const AuthenticatedApp = () => {
       <Route path="/track/:id" component={RoundTracker} />
       <Route path="/history" component={History} />
       <Route path="/stats" component={Dashboard} />
+      <Route path="/stats/compare" component={Compare} />
       <Route path="*param" component={() => <Navigate href="/" />} />
     </Router>
   );

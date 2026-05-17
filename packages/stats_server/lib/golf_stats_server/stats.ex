@@ -140,6 +140,43 @@ defmodule GolfStatsServer.Stats do
     end
   end
 
+  # ── Compare rounds ────────────────────────────────────────────────────────
+
+  @doc """
+  Fetch and compute stats for a specific set of round IDs.
+  Only returns rounds owned by the requesting user with ended_at set.
+  Silently omits IDs not found or not owned. Caps at 4 rounds.
+  Preserves the requested order.
+  """
+  def compare_rounds(user, ids) when is_list(ids) do
+    holes_query = from(h in Hole, order_by: h.hole_number)
+
+    parsed_ids =
+      ids
+      |> Enum.map(fn id ->
+        case Integer.parse(to_string(id)) do
+          {n, _} when n > 0 -> n
+          _ -> nil
+        end
+      end)
+      |> Enum.reject(&is_nil/1)
+      |> Enum.take(4)
+
+    rounds =
+      from(r in Round,
+        where: r.id in ^parsed_ids and r.user_id == ^user.id and not is_nil(r.ended_at)
+      )
+      |> Repo.all()
+      |> Repo.preload(holes: holes_query)
+
+    round_map = Map.new(rounds, &{&1.id, &1})
+
+    parsed_ids
+    |> Enum.map(&Map.get(round_map, &1))
+    |> Enum.reject(&is_nil/1)
+    |> Enum.map(&compute_round_stats/1)
+  end
+
   # ── Dashboard stats ───────────────────────────────────────────────────────
 
   @doc """

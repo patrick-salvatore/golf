@@ -152,6 +152,13 @@ export async function getRoundStats(serverId: number): Promise<SingleRoundStats>
   return response.data.data;
 }
 
+export async function compareRounds(serverIds: number[]): Promise<SingleRoundStats[]> {
+  const response = await api.get('/stats/compare', {
+    params: { ids: serverIds.join(',') },
+  });
+  return response.data.data;
+}
+
 function rangeToParam(range: TimeRange): Record<string, string> {
   const map: Record<TimeRange, string> = {
     last5:  '5',

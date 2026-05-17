@@ -62,7 +62,9 @@ export const RoundsLocalStore = {
 
   async getById(id: number): Promise<LocalRound | null> {
     const round = await db.rounds.get(id);
-    if (!round) return null;
+    if (!round) {
+      return null;
+    }
     return roundWithHoles(round);
   },
 

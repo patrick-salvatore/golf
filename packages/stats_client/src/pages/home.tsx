@@ -4,6 +4,18 @@ import { useAppContext } from '~/context/app_provider';
 import { Trash2 } from '~/components/ui/icons';
 import { showConfirm } from '~/lib/dialog';
 
+function formatDate(dateStr: string): string {
+  try {
+    return new Date(dateStr).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  } catch {
+    return dateStr;
+  }
+}
+
 export default function Home() {
   const navigate = useNavigate();
   const { pastRounds, activeRound, mutations } = useAppContext();
@@ -191,7 +203,7 @@ export default function Home() {
                     </h3>
                     <div class="flex items-center space-x-2 mt-1">
                       <span class="text-xs font-medium text-slate-400 bg-slate-800 px-2 py-0.5 rounded-full">
-                        {round.date}
+                        {formatDate(round.date)}
                       </span>
                       {round.notSynced && (
                         <span class="text-[10px] font-bold text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-full flex items-center gap-1">

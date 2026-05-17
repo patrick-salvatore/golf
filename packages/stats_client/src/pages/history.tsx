@@ -1,18 +1,29 @@
 import { createSignal, createMemo, For, Show } from "solid-js";
 import { A } from "@solidjs/router";
-import { useRoundsQuery } from "../hooks/use_rounds_query";
+import { useAppContext } from "~/context/app_provider";
 
 const ITEMS_PER_PAGE = 10;
 
+function formatDate(dateStr: string): string {
+  try {
+    return new Date(dateStr).toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  } catch {
+    return dateStr;
+  }
+}
+
 export default function History() {
   const [page, setPage] = createSignal(1);
-  const roundsQuery = useRoundsQuery();
+  const { pastRounds } = useAppContext();
 
-  // Get all synced rounds from query
+  // Get all completed rounds from local DB (already synced from server),
+  // sorted by date descending. Using local IDs so RoundTracker can look them up.
   const allRounds = createMemo(() => {
-    const data = roundsQuery.data ?? [];
-    // Sort by date descending
-    return [...data].sort((a, b) => {
+    return [...pastRounds()].sort((a, b) => {
       return new Date(b.date).getTime() - new Date(a.date).getTime();
     });
   });
@@ -53,37 +64,34 @@ export default function History() {
       </div>
 
       <div class="space-y-4 mb-8 min-h-[50vh]">
-        <Show
-          when={!roundsQuery.isLoading}
-          fallback={<div class="space-y-4">{/* Loading Skeletons */}</div>}
-        >
-          <For each={paginatedRounds()}>
-            {(round) => (
-              <A
-                href={`/track/${round.id}`}
-                class="card flex justify-between items-center group hover:bg-slate-800/80 transition-colors border border-white/5 cursor-pointer"
-              >
-                <div>
-                  <h3 class="font-bold text-lg text-white group-hover:text-emerald-400 transition-colors">
-                    {round.course_name}
-                  </h3>
-                  <div class="text-slate-500 text-sm font-medium mt-1">
-                    {round.date}
-                  </div>
-                </div>
-                <div class="flex flex-col items-end">
-                  <span class="text-2xl font-black text-white">
-                    {round.total_score}
-                  </span>
-                  <span class="text-[10px] text-slate-600 font-bold uppercase tracking-wider">
-                    Score
+        <For each={paginatedRounds()}>
+          {(round) => (
+            <A
+              href={`/track/${round.id}`}
+              class="card flex justify-between items-center group hover:bg-slate-800/80 transition-colors border border-white/5 cursor-pointer"
+            >
+              <div>
+                <h3 class="font-bold text-lg text-white group-hover:text-emerald-400 transition-colors">
+                  {round.courseName}
+                </h3>
+                <div class="mt-1.5">
+                  <span class="text-xs font-medium text-slate-400 bg-slate-800 px-2 py-0.5 rounded-full">
+                    {formatDate(round.date)}
                   </span>
                 </div>
-              </A>
-            )}
-          </For>
-        </Show>
-        <Show when={!roundsQuery.isLoading && paginatedRounds().length === 0}>
+              </div>
+              <div class="flex flex-col items-end">
+                <span class="text-2xl font-black text-white">
+                  {round.totalScore}
+                </span>
+                <span class="text-[10px] text-slate-600 font-bold uppercase tracking-wider">
+                  Score
+                </span>
+              </div>
+            </A>
+          )}
+        </For>
+        <Show when={paginatedRounds().length === 0}>
           <div class="text-center py-20">
             <div class="text-6xl mb-4">⛳️</div>
             <p class="text-slate-500 font-medium">No history found yet.</p>

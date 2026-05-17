@@ -1,4 +1,4 @@
-import { createMemo, Show } from 'solid-js';
+import { createMemo, createEffect, Show } from 'solid-js';
 import { ApproachInput } from '~/components/approach_input';
 import { ChipsInput } from '~/components/chip_input';
 import { ClubSelector } from '~/components/club_selector';
@@ -9,6 +9,24 @@ import { RecoveryInput } from '~/components/recovery_input';
 import { ScoreInput } from '~/components/score_input';
 
 export const HoleInputForm = (props: any) => {
+  // Auto-normalize putts when putter strokes in the club sequence exceed
+  // the putts field. "max wins" — the higher value is taken as authoritative.
+  createEffect(() => {
+    const counts: Record<number, number> = props.holeInput.clubCounts;
+    const clubList: () => any[] = props.clubs ?? [];
+    const putterCount = Object.entries(counts)
+      .filter(([idStr]) => {
+        const id = parseInt(idStr, 10);
+        const club = clubList().find((c: any) => c.id === id);
+        return club?.type?.toLowerCase() === 'putter';
+      })
+      .reduce((sum, [, n]) => sum + (n as number), 0);
+
+    if (putterCount > 0 && putterCount > props.holeInput.putts) {
+      props.setHoleInput('putts', putterCount);
+    }
+  });
+
   const currentScore = createMemo(() => {
     const savedTotal = props.round.holes
       .filter((h: any) => h.holeNumber !== props.round.currentHoleNum)

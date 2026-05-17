@@ -12,6 +12,20 @@ defmodule GolfStatsServerWeb.StatsController do
     - rounds=N        — limit to last N completed rounds (e.g. 5, 10, 20)
     - per_round=true  — include per-round breakdown array in response
   """
+  # GET /api/stats/compare?ids=1,2,3
+  # Returns per-round stats for the requested IDs (max 4, user-owned only).
+  def compare(conn, params) do
+    user = conn.assigns.current_user
+
+    ids =
+      params
+      |> Map.get("ids", "")
+      |> String.split(",", trim: true)
+
+    results = Stats.compare_rounds(user, ids)
+    json(conn, %{data: results})
+  end
+
   def dashboard(conn, params) do
     user = conn.assigns.current_user
 

@@ -24,6 +24,22 @@ import { HoleInputForm } from './hole_input_form';
 import { Scorecard } from './scorecard';
 import { validateHoleInput } from './validation';
 
+/** Count how many putter-type clubs appear in the current club sequence. */
+function computePutterCount(
+  clubCounts: Record<number, number>,
+  clubs: LocalClub[],
+): number {
+  const putterIds = new Set(
+    clubs
+      .filter((c) => c.type?.toLowerCase() === 'putter')
+      .map((c) => c.id)
+      .filter((id): id is number => id !== undefined),
+  );
+  return Object.entries(clubCounts)
+    .filter(([idStr]) => putterIds.has(parseInt(idStr, 10)))
+    .reduce((sum, [, count]) => sum + count, 0);
+}
+
 type HoleUI = Omit<LocalHole, 'notSynced'>;
 
 type ViewMode = 'playing' | 'view' | 'edit';
@@ -323,16 +339,15 @@ export default function RoundTracker() {
     }
 
     const holeNum = round.currentHoleNum;
-    const clubSeqLen = Object.values(holeInput.clubCounts).reduce(
-      (a, b) => a + b,
-      0,
-    );
+    const clubSeqLen = Object.values(holeInput.clubCounts).reduce((a, b) => a + b, 0);
+    const putterCountInSequence = computePutterCount(holeInput.clubCounts, clubs() ?? []);
     const validation = validateHoleInput({
       score: holeInput.score,
       putts: holeInput.putts,
       chips: holeInput.chips,
       penaltyDrops: holeInput.penaltyDrops,
       clubSequenceLength: clubSeqLen,
+      putterCountInSequence,
     });
 
     if (!validation.ok) {
@@ -412,16 +427,15 @@ export default function RoundTracker() {
     }
 
     const holeNum = tracker.editingHoleNum;
-    const clubSeqLen = Object.values(holeInput.clubCounts).reduce(
-      (a, b) => a + b,
-      0,
-    );
+    const clubSeqLen = Object.values(holeInput.clubCounts).reduce((a, b) => a + b, 0);
+    const putterCountInSequence = computePutterCount(holeInput.clubCounts, clubs() ?? []);
     const validation = validateHoleInput({
       score: holeInput.score,
       putts: holeInput.putts,
       chips: holeInput.chips,
       penaltyDrops: holeInput.penaltyDrops,
       clubSequenceLength: clubSeqLen,
+      putterCountInSequence,
     });
 
     if (!validation.ok) {

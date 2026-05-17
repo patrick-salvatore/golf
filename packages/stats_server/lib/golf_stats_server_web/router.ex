@@ -32,6 +32,7 @@ defmodule GolfStatsServerWeb.Router do
     resources("/hole_definitions", HoleDefinitionController, only: [:update])
 
     get("/stats", StatsController, :dashboard)
+    get("/stats/compare", StatsController, :compare)
 
     get("/me", UserController, :me)
   end
