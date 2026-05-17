@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
 import './index.css';
 import App from './app';
 import TableView from './components/table_view';
+import QueryEditor from './components/query_editor';
 
 const queryClient = new QueryClient();
 
@@ -20,8 +21,9 @@ render(
   () => (
     <QueryClientProvider client={queryClient}>
       <HashRouter root={App}>
-        <Route path="/" component={() => <div class="p-8 text-gray-500">Select a table to view data</div>} />
+        <Route path="/" component={() => <div class="p-8 text-gray-500">Select a table to view data, or open the Query editor.</div>} />
         <Route path="/table/:name" component={TableView} />
+        <Route path="/query" component={QueryEditor} />
       </HashRouter>
     </QueryClientProvider>
   ),

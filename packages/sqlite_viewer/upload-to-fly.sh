@@ -1,14 +1,14 @@
 #!/bin/bash
 
 # SQLite Viewer - Upload Database to Fly.io
-# Usage: ./upload-to-fly.sh [local-db-path] [app-name]
+# Usage: ./upload-to-fly.sh [local-db-path] [app-name] [backup-dir]
 
 set -e
 
 LOCAL_DB="${1:-../games_server/golf.db}"
 APP_NAME="${2:-golf-games-server}"
 REMOTE_PATH="/data/golf.db"
-BACKUP_DIR="../games_server/backups"
+BACKUP_DIR="${3:-../games_server/backups}"
 
 # Colors for output
 RED='\033[0;31m'

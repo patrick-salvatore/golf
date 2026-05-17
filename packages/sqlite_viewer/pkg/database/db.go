@@ -534,3 +534,88 @@ func (db *DB) DropTable(tableName string) error {
 	}
 	return err
 }
+
+// ── Free-form query execution ─────────────────────────────────────────────────
+
+// QueryResult holds the unified result of any SQL statement.
+type QueryResult struct {
+	Columns         []string                 `json:"columns"`
+	Rows            []map[string]interface{} `json:"rows"`
+	RowsAffected    int64                    `json:"rows_affected"`
+	ExecutionTimeMs int64                    `json:"execution_time_ms"`
+}
+
+// ExecuteQuery runs arbitrary SQL. SELECT / WITH / EXPLAIN / PRAGMA statements
+// return rows; all other statements (UPDATE, INSERT, DELETE, …) return
+// rows_affected. Execution time is always measured and returned.
+func (db *DB) ExecuteQuery(sql string) (*QueryResult, error) {
+	start := time.Now()
+	trimmed := strings.TrimSpace(sql)
+
+	upper := strings.ToUpper(trimmed)
+	isRead := strings.HasPrefix(upper, "SELECT") ||
+		strings.HasPrefix(upper, "WITH") ||
+		strings.HasPrefix(upper, "EXPLAIN") ||
+		strings.HasPrefix(upper, "PRAGMA")
+
+	elapsed := func() int64 { return time.Since(start).Milliseconds() }
+
+	if isRead {
+		rows, err := db.conn.Query(trimmed)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+
+		colNames, err := rows.Columns()
+		if err != nil {
+			return nil, err
+		}
+
+		result := &QueryResult{
+			Columns: colNames,
+			Rows:    make([]map[string]interface{}, 0),
+		}
+
+		for rows.Next() {
+			values := make([]interface{}, len(colNames))
+			valuePtrs := make([]interface{}, len(colNames))
+			for i := range values {
+				valuePtrs[i] = &values[i]
+			}
+			if err := rows.Scan(valuePtrs...); err != nil {
+				return nil, err
+			}
+			rowMap := make(map[string]interface{})
+			for i, colName := range colNames {
+				val := values[i]
+				if b, ok := val.([]byte); ok {
+					rowMap[colName] = string(b)
+				} else {
+					rowMap[colName] = val
+				}
+			}
+			result.Rows = append(result.Rows, rowMap)
+		}
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+
+		result.RowsAffected = int64(len(result.Rows))
+		result.ExecutionTimeMs = elapsed()
+		return result, nil
+	}
+
+	// Mutating statement
+	res, err := db.conn.Exec(trimmed)
+	if err != nil {
+		return nil, err
+	}
+	affected, _ := res.RowsAffected()
+	return &QueryResult{
+		Columns:         []string{},
+		Rows:            []map[string]interface{}{},
+		RowsAffected:    affected,
+		ExecutionTimeMs: elapsed(),
+	}, nil
+}

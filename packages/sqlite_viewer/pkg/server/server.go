@@ -65,6 +65,9 @@ func (s *Server) routes() {
 	s.router.Post("/api/tables", s.handleCreateTable)
 	s.router.Delete("/api/tables/{name}", s.handleDropTable)
 
+	// Free-form SQL query execution
+	s.router.Post("/api/query", s.handleExecuteQuery)
+
 	if s.StaticDir != "" {
 
 		fileServer := http.FileServer(http.Dir(s.StaticDir))
@@ -320,4 +323,32 @@ func (s *Server) handleDropTable(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusOK)
+}
+
+// handleExecuteQuery runs arbitrary SQL and returns a unified result.
+// Errors are returned as JSON { "error": "..." } with a 400 status so the
+// frontend can display them inline without treating them as network failures.
+func (s *Server) handleExecuteQuery(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		SQL string `json:"sql"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if strings.TrimSpace(req.SQL) == "" {
+		http.Error(w, "sql is required", http.StatusBadRequest)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+
+	result, err := s.db.ExecuteQuery(req.SQL)
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+		return
+	}
+
+	json.NewEncoder(w).Encode(result)
 }
