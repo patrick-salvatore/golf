@@ -241,7 +241,7 @@ export default function Dashboard() {
   };
 
   return (
-    <div class="max-w-lg mx-auto p-4 pt-8 pb-24">
+    <div class="max-w-lg mx-auto p-4 pt-8 pb-10">
       {/* Header */}
       <div class="flex items-center mb-6">
         <A

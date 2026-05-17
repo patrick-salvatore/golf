@@ -169,7 +169,7 @@ export default function Compare() {
   });
 
   return (
-    <div class="max-w-lg mx-auto pt-8 pb-24">
+    <div class="max-w-lg mx-auto pt-8 pb-14">
       {/* Header */}
       <div class="flex items-center px-4 mb-6">
         <A

@@ -35,7 +35,7 @@ export default function Home() {
   };
 
   return (
-    <div class="max-w-lg mx-auto pb-20 pt-8 px-4">
+    <div class="max-w-lg mx-auto pb-10 pt-8 px-4">
       {/* Header */}
       <header class="mb-10 text-center">
         <h1 class="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-300 tracking-tight mb-2">
