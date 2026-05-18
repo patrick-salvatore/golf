@@ -8,6 +8,7 @@ import InstallPrompt from './pwa/install_prompt';
 import UpdatePrompt from './pwa/update_prompt';
 import { Dialog } from './components/dialog';
 import Login from './pages/login';
+// import { CourseCreator } from './pages/course_creator';
 
 const Home = lazy(() => import('./pages/home'));
 const RoundTracker = lazy(() => import('./pages/round_tracker/round_tracker'));

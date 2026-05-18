@@ -64,7 +64,12 @@ defmodule GolfStatsServer.Stats do
     end)
   end
 
-  def delete_round(%Round{} = round), do: Repo.delete(round)
+  def delete_round(%Round{} = round) do
+    Repo.transaction(fn ->
+      from(h in Hole, where: h.round_id == ^round.id) |> Repo.delete_all()
+      Repo.delete!(round)
+    end)
+  end
 
   def change_round(%Round{} = round, attrs \\ %{}), do: Round.changeset(round, attrs)
 
