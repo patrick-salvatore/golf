@@ -7,6 +7,7 @@
 
 import { createDexieArrayQuery, createDexieSignalQuery } from '../solid-dexie';
 import { db } from '../db';
+import { courseDb } from '../course_db';
 import type { LocalRound, LocalCourse, LocalClub } from '../local';
 
 /* ── Rounds ──────────────────────────────────────────────────── */
@@ -66,22 +67,24 @@ export const useClubs = {
   count: () => createDexieSignalQuery(() => db.clubs.count()),
 };
 
-/* ── Courses ─────────────────────────────────────────────────── */
+/* ── Courses (reads from GolfCourseDB) ──────────────────────── */
 
 export const useCourses = {
   all: () =>
-    createDexieArrayQuery(async () => (await db.courses.toArray()) as LocalCourse[]),
+    createDexieArrayQuery(
+      async () => (await courseDb.courses.toArray()) as LocalCourse[],
+    ),
 
   byId: (id: number) =>
     createDexieArrayQuery(async () => {
-      const course = await db.courses.get(id);
+      const course = await courseDb.courses.get(id);
       if (!course) return [];
-      const holeDefinitions = await db.hole_definitions
+      const holeDefinitions = await courseDb.hole_definitions
         .where('courseId')
         .equals(id)
         .toArray();
       return [{ ...course, holeDefinitions } as LocalCourse];
     }),
 
-  count: () => createDexieSignalQuery(() => db.courses.count()),
+  count: () => createDexieSignalQuery(() => courseDb.courses.count()),
 };

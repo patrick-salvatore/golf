@@ -1,24 +1,17 @@
 defmodule GolfStatsServerWeb.CourseJSON do
+  alias GolfStatsServer.Courses
   alias GolfStatsServer.Courses.Course
-  alias GolfStatsServer.Courses.HoleDefinition
 
-  @doc """
-  Renders a list of courses.
-  """
-  def index(%{courses: courses}) do
-    %{data: for(course <- courses, do: data(course))}
-  end
+  @doc "Renders a list of courses (metadata only)."
+  def index(%{courses: courses}), do: %{data: for(course <- courses, do: data(course))}
 
-  @doc """
-  Renders a single course.
-  """
-  def show(%{course: course}) do
-    %{data: data(course)}
-  end
+  @doc "Renders a single course (metadata only)."
+  def show(%{course: course}), do: %{data: data(course)}
 
-  def show_with_holes(%{course: course}) do
-    %{data: data_with_holes(course)}
-  end
+  @doc "Renders a course with its hole definitions loaded from file storage."
+  def show_with_holes(%{course: course}), do: %{data: data_with_holes(course)}
+
+  # ── Serialisers ────────────────────────────────────────────────────────────
 
   defp data(%Course{} = course) do
     %{
@@ -28,48 +21,56 @@ defmodule GolfStatsServerWeb.CourseJSON do
       state: course.state,
       status: course.status,
       lat: course.lat,
-      lng: course.lng
+      lng: course.lng,
+      uuid: course.uuid,
+      # Include the public URL when the file is publicly accessible.
+      # Clients can use this to fetch holes directly without going through the API.
+      # `nil` for draft courses (must use GET /api/courses/:id/holes instead).
+      hole_definitions_url: Courses.holes_public_url(course)
     }
   end
 
   defp data_with_holes(%Course{} = course) do
+    holes = Map.get(course, :hole_definitions, [])
+
     Map.merge(data(course), %{
-      hole_definitions: for(hole <- course.hole_definitions, do: hole_data(hole))
+      hole_definitions: Enum.map(holes, &hole_data/1)
     })
   end
 
-  defp hole_data(%HoleDefinition{} = hole) do
+  # Holes coming from the JSON file are string-keyed maps.
+  defp hole_data(hole) when is_map(hole) do
     %{
-      id: hole.id,
-      hole_number: hole.hole_number,
-      par: hole.par,
-      handicap: hole.handicap,
-      lat: hole.lat,
-      lng: hole.lng,
-      front_lat: hole.front_lat,
-      front_lng: hole.front_lng,
-      back_lat: hole.back_lat,
-      back_lng: hole.back_lng,
-      hazards: hole.hazards,
-      geo_features: hole.geo_features,
-      tee_boxes: tee_boxes_data(hole.tee_boxes)
+      hole_number:  Map.get(hole, "hole_number"),
+      par:          Map.get(hole, "par"),
+      handicap:     Map.get(hole, "handicap"),
+      lat:          Map.get(hole, "lat"),
+      lng:          Map.get(hole, "lng"),
+      front_lat:    Map.get(hole, "front_lat"),
+      front_lng:    Map.get(hole, "front_lng"),
+      back_lat:     Map.get(hole, "back_lat"),
+      back_lng:     Map.get(hole, "back_lng"),
+      trajectory:   Map.get(hole, "trajectory"),
+      geo_features: Map.get(hole, "geo_features"),
+      hazards:      Map.get(hole, "hazards"),
+      features:     Map.get(hole, "features"),
+      notes:        Map.get(hole, "notes"),
+      elevation:    Map.get(hole, "elevation"),
+      tee_boxes:    tee_boxes_data(Map.get(hole, "tee_boxes", []))
     }
   end
 
-  defp tee_boxes_data(tee_boxes) when is_list(tee_boxes) do
-    for tee_box <- tee_boxes, do: tee_box_data(tee_box)
+  defp tee_boxes_data(boxes) when is_list(boxes) do
+    Enum.map(boxes, fn tb ->
+      %{
+        name:    Map.get(tb, "name"),
+        color:   Map.get(tb, "color"),
+        yardage: Map.get(tb, "yardage"),
+        lat:     Map.get(tb, "lat"),
+        lng:     Map.get(tb, "lng"),
+      }
+    end)
   end
 
   defp tee_boxes_data(_), do: []
-
-  defp tee_box_data(tee_box) do
-    %{
-      id: tee_box.id,
-      name: tee_box.name,
-      color: tee_box.color,
-      yardage: tee_box.yardage,
-      lat: tee_box.lat,
-      lng: tee_box.lng
-    }
-  end
 end

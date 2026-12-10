@@ -16,6 +16,18 @@ export type ServerRound = {
   ended_at?: string;
 };
 
+export type ServerShot = {
+  id?: number;
+  shot_number: number;
+  club_definition_id?: number;
+  start_distance_yards: number;
+  start_lie: string;
+  end_distance_yards?: number;
+  end_distance_feet?: number;
+  end_lie: string;
+  miss_direction?: string;
+};
+
 export type ServerHole = {
   id?: number;
   hole_number: number;
@@ -29,6 +41,7 @@ export type ServerHole = {
   fairway_bunker: boolean;
   greenside_bunker: boolean;
   proximity_to_hole?: number;
+  shots?: ServerShot[];
 };
 
 export type ServerClub = {
@@ -36,6 +49,36 @@ export type ServerClub = {
   name: string;
   type: string;
   club_definition_id?: number;
+};
+
+export type ServerTeeBox = {
+  name: string;
+  color: string;
+  yardage: number;
+  lat?: number;
+  lng?: number;
+};
+
+export type ServerHoleDefinition = {
+  /** Only present when the hole came from the DB (legacy); omitted in file format. */
+  id?: number;
+  course_id?: number;
+  hole_number: number;
+  par: number;
+  handicap: number;
+  lat?: number;
+  lng?: number;
+  front_lat?: number;
+  front_lng?: number;
+  back_lat?: number;
+  back_lng?: number;
+  trajectory?: unknown;
+  geo_features?: unknown;
+  hazards?: unknown;
+  features?: unknown;
+  notes?: string;
+  elevation?: unknown;
+  tee_boxes?: ServerTeeBox[];
 };
 
 export type ServerCourse = {
@@ -46,28 +89,25 @@ export type ServerCourse = {
   lat: number;
   lng: number;
   status?: 'draft' | 'published';
+  uuid?: string;
+  /**
+   * Public URL to the holes JSON file.
+   * Present and non-null only for published courses — the client can fetch
+   * this URL directly (no auth required).
+   * Null for draft courses; use GET /api/courses/:id/holes instead.
+   */
+  hole_definitions_url?: string | null;
+  /**
+   * Hole definitions may be inlined in the course response for convenience.
+   * When `hole_definitions_url` is present the client can also fetch them
+   * directly from that URL.
+   */
   hole_definitions?: ServerHoleDefinition[];
-};
-
-export type ServerHoleDefinition = {
-  id: number;
-  course_id: number;
-  hole_number: number;
-  par: number;
-  yardage?: number;
-  handicap: number;
-  lat?: number;
-  lng?: number;
-  front_lat?: number;
-  front_lng?: number;
-  back_lat?: number;
-  back_lng?: number;
-  hazards?: unknown;
-  geo_features?: unknown;
-  tee_boxes?: unknown;
 };
 
 export type ServerUser = {
   id: number;
   username: string;
+  display_name?: string | null;
+  handicap_index?: number | null;
 };

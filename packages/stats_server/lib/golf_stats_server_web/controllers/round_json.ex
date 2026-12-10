@@ -34,7 +34,7 @@ defmodule GolfStatsServerWeb.RoundJSON do
   end
 
   defp data_hole(hole) do
-    %{
+    base = %{
       id: hole.id,
       hole_number: hole.hole_number,
       par: hole.par,
@@ -47,6 +47,26 @@ defmodule GolfStatsServerWeb.RoundJSON do
       fairway_bunker: hole.fairway_bunker,
       greenside_bunker: hole.greenside_bunker,
       proximity_to_hole: hole.proximity_to_hole
+    }
+
+    if Ecto.assoc_loaded?(hole.shots) do
+      Map.put(base, :shots, Enum.map(hole.shots, &data_shot/1))
+    else
+      base
+    end
+  end
+
+  defp data_shot(shot) do
+    %{
+      id: shot.id,
+      shot_number: shot.shot_number,
+      club_definition_id: shot.club_definition_id,
+      start_distance_yards: shot.start_distance_yards,
+      start_lie: shot.start_lie,
+      end_distance_yards: shot.end_distance_yards,
+      end_distance_feet: shot.end_distance_feet,
+      end_lie: shot.end_lie,
+      miss_direction: shot.miss_direction
     }
   end
 end

@@ -14,6 +14,7 @@ export * from './types';
 export * from './utils';
 export { RoundsLocalStore } from './rounds';
 export { HolesLocalStore } from './holes';
+export { ShotsLocalStore } from './shots';
 export { ClubsLocalStore } from './clubs';
 export { CoursesLocalStore } from './courses';
 export { UsersLocalStore } from './users';

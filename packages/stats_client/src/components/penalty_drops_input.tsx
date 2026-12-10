@@ -1,4 +1,5 @@
-import type { Component, Accessor, Setter } from "solid-js";
+import type { Component, Accessor, Setter } from 'solid-js';
+import { Card, Stepper } from '~/components/ui';
 
 interface PenaltyDropsProps {
   penaltyDrops: Accessor<number>;
@@ -7,27 +8,22 @@ interface PenaltyDropsProps {
 
 export const PenaltyDrops: Component<PenaltyDropsProps> = (props) => {
   return (
-    <div class="card flex flex-col items-center">
-      <label class="text-slate-400 text-xs font-bold uppercase tracking-wider mb-4">
-        Penalty Drops
-      </label>
-      <div class="flex items-center space-x-6">
-        <button
-          onClick={() => props.setPenaltyDrops((p) => Math.max(0, p - 1))}
-          class="w-12 h-12 rounded-xl bg-slate-800 text-white hover:bg-slate-700 flex items-center justify-center font-bold text-xl active:bg-slate-600 transition-colors border border-white/5"
-        >
-          -
-        </button>
-        <span class="text-3xl font-bold text-white w-8 text-center">
-          {props.penaltyDrops()}
-        </span>
-        <button
-          onClick={() => props.setPenaltyDrops((p) => p + 1)}
-          class="w-12 h-12 rounded-xl bg-slate-800 text-white hover:bg-slate-700 flex items-center justify-center font-bold text-xl active:bg-slate-600 transition-colors border border-white/5"
-        >
-          +
-        </button>
-      </div>
-    </div>
+    <Card
+      tone={props.penaltyDrops() > 0 ? 'coral' : 'default'}
+      padding="md"
+      class="flex flex-col items-center justify-center py-5 gap-3"
+    >
+      <span class="text-[10px] font-black uppercase tracking-widest text-ch-muted">
+        Penalty Drops {props.penaltyDrops() > 0 ? '🌊' : ''}
+      </span>
+      <Stepper
+        value={props.penaltyDrops()}
+        min={0}
+        max={10}
+        size="md"
+        valueClass={props.penaltyDrops() > 0 ? 'text-ch-coral' : 'text-ch-ink'}
+        onChange={(v) => props.setPenaltyDrops(v)}
+      />
+    </Card>
   );
 };

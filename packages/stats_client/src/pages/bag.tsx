@@ -11,10 +11,17 @@ import {
   PutterIcon,
 } from '../components/club_icons';
 import { ClubDefinition } from '~/lib/db';
+import {
+  AlertBanner,
+  Badge,
+  Button,
+  Card,
+  PageHeader,
+  PageShell,
+  SectionHeader,
+} from '~/components/ui';
 
-const getIcon = (
-  type: string,
-): ((props: { class?: string }) => JSX.Element) => {
+const getIcon = (type: string): ((props: { class?: string }) => JSX.Element) => {
   switch (type) {
     case 'driver':
       return DriverIcon;
@@ -33,7 +40,7 @@ const getIcon = (
   }
 };
 
-type OnboardingStore = {
+type BagStore = {
   isLoading: boolean;
   selectedClubIds: Set<number>;
   availableClubs: Record<string, ClubDefinition[]>;
@@ -41,10 +48,10 @@ type OnboardingStore = {
   error: string;
 };
 
-const Onboarding = () => {
+const Bag = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const [onboaringStore, setOnboardingStore] = createStore<OnboardingStore>({
+  const [bagStore, setBagStore] = createStore<BagStore>({
     isLoading: false,
     selectedClubIds: new Set(),
     availableClubs: {},
@@ -52,206 +59,165 @@ const Onboarding = () => {
     error: '',
   });
 
-  const isEditMode = () => location.pathname === '/bag';
+  const isEditMode = () =>
+    location.pathname === '/bag' || location.pathname === '/stats/bag';
 
   onMount(async () => {
     try {
-      setOnboardingStore('isLoading', true);
-
+      setBagStore('isLoading', true);
       const currentClubs = await ClubsLocalStore.getAll();
       const definitions = await ClubsLocalStore.getClubDefinitions();
 
       if (!isEditMode() && currentClubs.length > 0) {
-        navigate('/', { replace: true });
+        navigate('/stats', { replace: true });
         return;
       }
 
       if (currentClubs.length > 0) {
         const existingSet = new Set<number>();
         currentClubs.forEach((club) => {
-          if (club.clubDefinitionId) {
-            existingSet.add(club.clubDefinitionId);
-          }
+          if (club.clubDefinitionId) existingSet.add(club.clubDefinitionId);
         });
-        setOnboardingStore('selectedClubIds', existingSet);
+        setBagStore('selectedClubIds', existingSet);
       } else {
         const defaults = new Set<number>();
         definitions.forEach((club) => {
-          if (club.default_selected && club.id) {
-            defaults.add(club.id);
-          }
+          if (club.default_selected && club.id) defaults.add(club.id);
         });
-        setOnboardingStore('selectedClubIds', defaults);
+        setBagStore('selectedClubIds', defaults);
       }
 
       const grouped = definitions.reduce(
-        (grouped, def) => {
-          if (!grouped[def.category]) {
-            grouped[def.category] = [];
-          }
-          grouped[def.category].push(def);
-
-          return grouped;
+        (acc, def) => {
+          if (!acc[def.category]) acc[def.category] = [];
+          acc[def.category].push(def);
+          return acc;
         },
         {} as Record<string, ClubDefinition[]>,
       );
-      setOnboardingStore('availableClubs', grouped);
+      setBagStore('availableClubs', grouped);
     } catch (e) {
       console.error('Failed to load club definitions', e);
-      setOnboardingStore(
-        'error',
-        'Failed to load club options. Please refresh.',
-      );
+      setBagStore('error', 'Failed to load club options. Please refresh.');
     } finally {
-      setOnboardingStore('isLoading', false);
+      setBagStore('isLoading', false);
     }
   });
 
   const toggleClub = (clubId: number) => {
-    const current = new Set(onboaringStore.selectedClubIds);
-    if (current.has(clubId)) {
-      current.delete(clubId);
-    } else {
-      current.add(clubId);
-    }
-    setOnboardingStore('selectedClubIds', current);
+    const current = new Set(bagStore.selectedClubIds);
+    if (current.has(clubId)) current.delete(clubId);
+    else current.add(clubId);
+    setBagStore('selectedClubIds', current);
   };
 
   const handleSubmit = async () => {
-    setOnboardingStore('isSubmitting', true);
-
-    const clubDefinitionIds = Array.from(onboaringStore.selectedClubIds);
+    setBagStore('isSubmitting', true);
+    const clubDefinitionIds = Array.from(bagStore.selectedClubIds);
 
     try {
-      if (isEditMode()) {
-        await ClubsLocalStore.updateBag(clubDefinitionIds);
-      } else {
-        await ClubsLocalStore.createBag(clubDefinitionIds);
-      }
-      // Reload to trigger AuthProvider to pick up new user
-      navigate('/', { replace: true });
+      if (isEditMode()) await ClubsLocalStore.updateBag(clubDefinitionIds);
+      else await ClubsLocalStore.createBag(clubDefinitionIds);
+      navigate('/stats', { replace: true });
     } catch (error) {
       console.error('Failed to save bag', error);
-      setOnboardingStore(
-        'error',
-        'Something went wrong saving your bag. Please try again.',
-      );
+      setBagStore('error', 'Something went wrong saving your bag. Please try again.');
     } finally {
-      setOnboardingStore('isSubmitting', false);
+      setBagStore('isSubmitting', false);
     }
   };
 
   return (
-    <div class="min-h-screen bg-golf-dark pb-24">
-      <div class="max-w-md mx-auto p-6">
-        <header class="mb-8 text-center">
-          <h1 class="text-3xl font-bold text-white mb-2">
-            {isEditMode() ? 'Edit Your Bag' : 'Build Your Bag'}
-          </h1>
-          <p class="text-gray-400">
-            Select the clubs you carry to track your stats accurately.
-          </p>
-        </header>
+    <PageShell size="sm" paddedBottom>
+      <PageHeader
+        backHref="/stats"
+        eyebrow="Equipment"
+        eyebrowTone="turf"
+        title={isEditMode() ? 'My Golf Bag' : 'Build Your Bag'}
+        subtitle="Pick the clubs you carry for accurate shot & distance tracking"
+        rightSlot={
+          <Badge tone="turf" size="sm" mono>
+            {bagStore.selectedClubIds.size} clubs
+          </Badge>
+        }
+      />
 
-        <div class="space-y-8">
-          <Show when={onboaringStore.isLoading}>
-            <div class="flex justify-center p-8">
-              <div class="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin" />
-            </div>
-          </Show>
-          <For each={Object.entries(onboaringStore.availableClubs)}>
-            {([category, clubs]) => (
-              <section>
-                <h2 class="text-xl font-semibold text-emerald-400 mb-4 px-2">
-                  {category}
-                </h2>
-                <div class="grid grid-cols-2 gap-3">
-                  <For each={clubs}>
-                    {(club) => {
-                      const Icon = getIcon(club.type);
-                      const isSelected = () =>
-                        club.id !== undefined && onboaringStore.selectedClubIds.has(club.id);
-                      return (
-                        <button
-                          onClick={() => club.id && toggleClub(club.id)}
-                          class={`
-                              relative group p-4 rounded-xl border transition-all duration-200 flex flex-col items-center gap-3
-                              ${
-                                isSelected()
-                                  ? 'bg-emerald-900/30 border-emerald-500 shadow-[0_0_15px_rgba(16,185,129,0.2)]'
-                                  : 'bg-golf-surface border-white/5 hover:border-white/20 hover:bg-slate-800'
-                              }
-                            `}
-                        >
-                          <div
-                            class={`
-                              w-12 h-12 rounded-full flex items-center justify-center transition-colors
-                              ${
-                                isSelected()
-                                  ? 'bg-emerald-500 text-white'
-                                  : 'bg-slate-700/50 text-slate-400 group-hover:text-slate-200'
-                              }
-                            `}
-                          >
-                            <Icon class="w-7 h-7" />
-                          </div>
-                          <span
-                            class={`font-medium ${
-                              isSelected() ? 'text-white' : 'text-gray-400'
-                            }`}
-                          >
-                            {club.name}
-                          </span>
-
-                          <Show when={isSelected()}>
-                            <div class="absolute top-3 right-3 w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
-                          </Show>
-                        </button>
-                      );
-                    }}
-                  </For>
-                </div>
-              </section>
-            )}
-          </For>
+      <Show when={bagStore.isLoading}>
+        <div class="flex justify-center p-10">
+          <div class="w-8 h-8 border-2 border-ch-turf border-t-transparent rounded-full animate-spin" />
         </div>
+      </Show>
 
-        {/* Floating Action Bar */}
-        <div class="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-golf-dark via-golf-dark to-transparent backdrop-blur-sm">
-          <div class="max-w-md mx-auto">
-            <Show when={onboaringStore.error}>
-              <div class="bg-red-500/20 border border-red-500/50 text-red-200 p-3 rounded-lg text-sm mb-4">
-                {onboaringStore.error}
+      <div class="space-y-6">
+        <For each={Object.entries(bagStore.availableClubs)}>
+          {([category, clubs]) => (
+            <section class="space-y-2.5">
+              <SectionHeader title={category} tone="turf" />
+              <div class="grid grid-cols-2 gap-2.5">
+                <For each={clubs}>
+                  {(club) => {
+                    const Icon = getIcon(club.type);
+                    const isSelected = () =>
+                      club.id !== undefined && bagStore.selectedClubIds.has(club.id);
+                    return (
+                      <Card
+                        tone={isSelected() ? 'turf' : 'default'}
+                        padding="md"
+                        interactive
+                        onClick={() => club.id && toggleClub(club.id)}
+                        class="relative flex flex-col items-center gap-2.5 text-center"
+                      >
+                        <div
+                          class={`w-12 h-12 rounded-2xl flex items-center justify-center transition-colors ${
+                            isSelected()
+                              ? 'bg-ch-turf text-ch-turf-ink'
+                              : 'bg-ch-raised text-ch-muted'
+                          }`}
+                        >
+                          <Icon class="w-7 h-7" />
+                        </div>
+                        <span
+                          class={`font-display font-bold text-sm ${
+                            isSelected() ? 'text-ch-ink' : 'text-ch-muted'
+                          }`}
+                        >
+                          {club.name}
+                        </span>
+                        <Show when={isSelected()}>
+                          <span class="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-ch-turf text-ch-turf-ink text-[10px] font-black flex items-center justify-center">
+                            ✓
+                          </span>
+                        </Show>
+                      </Card>
+                    );
+                  }}
+                </For>
               </div>
-            </Show>
-            <button
-              onClick={handleSubmit}
-              disabled={
-                onboaringStore.isSubmitting ||
-                onboaringStore.selectedClubIds.size === 0
-              }
-              class="w-full btn-primary disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-            >
-              <Show
-                when={onboaringStore.isSubmitting}
-                fallback={
-                  <span>
-                    {isEditMode() ? 'Update Bag' : 'Complete Setup'} (
-                    {onboaringStore.selectedClubIds.size} clubs)
-                  </span>
-                }
-              >
-                <div class="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                <span>
-                  {isEditMode() ? 'Updating Bag...' : 'Creating Bag...'}
-                </span>
-              </Show>
-            </button>
-          </div>
+            </section>
+          )}
+        </For>
+      </div>
+
+      {/* Floating Save Bar */}
+      <div class="fixed bottom-0 inset-x-0 z-40 bg-ch-surface/95 backdrop-blur-md border-t-[1.5px] border-ch-border p-3">
+        <div class="max-w-md mx-auto space-y-2">
+          <Show when={bagStore.error}>
+            <AlertBanner tone="coral" icon="🚨" description={bagStore.error} />
+          </Show>
+          <Button
+            variant="turf"
+            size="lg"
+            fullWidth
+            loading={bagStore.isSubmitting}
+            disabled={bagStore.selectedClubIds.size === 0}
+            onClick={handleSubmit}
+          >
+            {isEditMode() ? 'Update Bag' : 'Save Bag'} ({bagStore.selectedClubIds.size} clubs)
+          </Button>
         </div>
       </div>
-    </div>
+    </PageShell>
   );
 };
 
-export default Onboarding;
+export default Bag;

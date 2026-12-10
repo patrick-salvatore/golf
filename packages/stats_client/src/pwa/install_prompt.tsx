@@ -1,53 +1,59 @@
 import { type Component, Show } from 'solid-js';
+import { useLocation } from '@solidjs/router';
 import { pwaStore } from '~/lib/pwa';
 import { PlusSquare, Share, X } from '~/components/ui/icons';
+import { Card } from '~/components/ui';
 
 const InstallPrompt: Component = () => {
   const { showPrompt, isIOS, closePrompt } = pwaStore;
+  const location = useLocation();
+  const isCourseCreator = () => location.pathname.startsWith('/courses');
 
   return (
-    <Show when={showPrompt()}>
+    <Show when={showPrompt() && !isCourseCreator()}>
       <div class="fixed inset-x-0 bottom-0 z-50 p-4 pb-safe pointer-events-none flex justify-center">
-        <div class="bg-white border border-gray-200 shadow-xl rounded-2xl p-4 w-full max-w-md pointer-events-auto animate-in slide-in-from-bottom-10 fade-in duration-300 mb-safe">
-          <div class="flex items-start justify-between mb-3">
+        <Card tone="gold" padding="md" class="w-full max-w-md pointer-events-auto shadow-2xl animate-ch-pop">
+          <div class="flex items-start justify-between gap-3 mb-3">
             <div>
-              <h3 class="font-bold text-lg text-gray-900">Install App</h3>
-              <p class="text-sm text-gray-600 mt-1">
-                Install this app on your home screen for quick and easy access.
+              <div class="text-[10px] font-black uppercase tracking-widest text-ch-gold">
+                ⛳ Clubhouse App
+              </div>
+              <h3 class="font-display font-extrabold text-lg text-ch-ink">Add to Home Screen</h3>
+              <p class="text-xs text-ch-muted mt-0.5">
+                Install Clubhouse for instant offline access on the course.
               </p>
             </div>
             <button
               onClick={closePrompt}
-              class="text-gray-400 hover:text-gray-600 p-1 rounded-full hover:bg-gray-100"
+              class="w-8 h-8 rounded-xl bg-ch-raised border border-ch-border text-ch-muted hover:text-ch-ink flex items-center justify-center"
             >
-              <X class="w-5 h-5" />
+              <X class="w-4 h-4" />
             </button>
           </div>
 
           <Show when={isIOS()}>
-            <div class="bg-gray-50 rounded-xl p-3 text-sm text-gray-700 space-y-2 border border-gray-100">
+            <div class="bg-ch-inset rounded-2xl p-3 text-xs text-ch-ink space-y-2 border border-ch-border">
               <div class="flex items-center gap-2">
-                <span class="flex items-center justify-center w-6 h-6 bg-gray-200 rounded-full text-xs font-bold text-gray-600">
+                <span class="flex items-center justify-center w-6 h-6 bg-ch-gold text-ch-gold-ink rounded-full text-xs font-black shrink-0">
                   1
                 </span>
                 <span>
-                  Tap the <Share class="w-4 h-4 inline mx-1 text-blue-500" />{' '}
+                  Tap the <Share class="w-4 h-4 inline mx-1 text-ch-sky" />{' '}
                   <strong>Share</strong> button below.
                 </span>
               </div>
               <div class="flex items-center gap-2">
-                <span class="flex items-center justify-center w-6 h-6 bg-gray-200 rounded-full text-xs font-bold text-gray-600">
+                <span class="flex items-center justify-center w-6 h-6 bg-ch-gold text-ch-gold-ink rounded-full text-xs font-black shrink-0">
                   2
                 </span>
                 <span>
-                  Select{' '}
-                  <PlusSquare class="w-4 h-4 inline mx-1 text-gray-600" />{' '}
+                  Select <PlusSquare class="w-4 h-4 inline mx-1 text-ch-turf" />{' '}
                   <strong>Add to Home Screen</strong>.
                 </span>
               </div>
             </div>
           </Show>
-        </div>
+        </Card>
       </div>
     </Show>
   );

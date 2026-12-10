@@ -1,4 +1,5 @@
-import type { Component, Accessor, Setter } from "solid-js";
+import type { Component, Accessor, Setter } from 'solid-js';
+import { Card, Stepper } from '~/components/ui';
 
 interface PuttInputProps {
   putts: Accessor<number>;
@@ -7,27 +8,22 @@ interface PuttInputProps {
 
 export const PuttInput: Component<PuttInputProps> = (props) => {
   return (
-    <div class="card flex flex-col items-center justify-center py-6">
-      <label class="text-slate-400 text-xs font-bold uppercase tracking-wider mb-4">
-        Putts
-      </label>
-      <div class="flex items-center space-x-4">
-        <button
-          onClick={() => props.setPutts((p) => Math.max(0, p - 1))}
-          class="w-10 h-10 rounded-xl bg-slate-800 text-white hover:bg-slate-700 flex items-center justify-center font-bold text-xl active:bg-slate-600 transition-colors"
-        >
-          -
-        </button>
-        <span class="text-3xl font-bold text-white w-8 text-center">
-          {props.putts()}
-        </span>
-        <button
-          onClick={() => props.setPutts((p) => p + 1)}
-          class="w-10 h-10 rounded-xl bg-slate-800 text-white hover:bg-slate-700 flex items-center justify-center font-bold text-xl active:bg-slate-600 transition-colors"
-        >
-          +
-        </button>
-      </div>
-    </div>
+    <Card
+      tone={props.putts() >= 3 ? 'coral' : 'default'}
+      padding="md"
+      class="flex flex-col items-center justify-center py-5 gap-3"
+    >
+      <span class="text-[10px] font-black uppercase tracking-widest text-ch-muted">
+        Putts {props.putts() >= 3 ? '🐍' : ''}
+      </span>
+      <Stepper
+        value={props.putts()}
+        min={0}
+        max={10}
+        size="md"
+        valueClass={props.putts() >= 3 ? 'text-ch-coral' : 'text-ch-ink'}
+        onChange={(v) => props.setPutts(v)}
+      />
+    </Card>
   );
 };

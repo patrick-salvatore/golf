@@ -9,13 +9,42 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        ch: {
+          canvas: 'rgb(var(--ch-canvas) / <alpha-value>)',
+          surface: 'rgb(var(--ch-surface) / <alpha-value>)',
+          raised: 'rgb(var(--ch-surface-raised) / <alpha-value>)',
+          inset: 'rgb(var(--ch-surface-inset) / <alpha-value>)',
+          border: 'rgb(var(--ch-border) / <alpha-value>)',
+          'border-strong': 'rgb(var(--ch-border-strong) / <alpha-value>)',
+          ink: 'rgb(var(--ch-ink) / <alpha-value>)',
+          muted: 'rgb(var(--ch-ink-muted) / <alpha-value>)',
+          subtle: 'rgb(var(--ch-ink-subtle) / <alpha-value>)',
+          gold: 'rgb(var(--ch-gold) / <alpha-value>)',
+          'gold-deep': 'rgb(var(--ch-gold-deep) / <alpha-value>)',
+          'gold-ink': 'rgb(var(--ch-gold-ink) / <alpha-value>)',
+          turf: 'rgb(var(--ch-turf) / <alpha-value>)',
+          'turf-deep': 'rgb(var(--ch-turf-deep) / <alpha-value>)',
+          'turf-ink': 'rgb(var(--ch-turf-ink) / <alpha-value>)',
+          coral: 'rgb(var(--ch-coral) / <alpha-value>)',
+          'coral-deep': 'rgb(var(--ch-coral-deep) / <alpha-value>)',
+          'coral-ink': 'rgb(var(--ch-coral-ink) / <alpha-value>)',
+          azalea: 'rgb(var(--ch-azalea) / <alpha-value>)',
+          'azalea-deep': 'rgb(var(--ch-azalea-deep) / <alpha-value>)',
+          'azalea-ink': 'rgb(var(--ch-azalea-ink) / <alpha-value>)',
+          sky: 'rgb(var(--ch-sky) / <alpha-value>)',
+          'sky-deep': 'rgb(var(--ch-sky-deep) / <alpha-value>)',
+          'sky-ink': 'rgb(var(--ch-sky-ink) / <alpha-value>)',
+          violet: 'rgb(var(--ch-violet) / <alpha-value>)',
+          'violet-deep': 'rgb(var(--ch-violet-deep) / <alpha-value>)',
+          'violet-ink': 'rgb(var(--ch-violet-ink) / <alpha-value>)',
+        },
         golf: {
-          dark: 'hsl(var(--background))',
-          surface: 'hsl(var(--card))',
-          accent: 'hsl(var(--primary))',
-          highlight: 'hsl(var(--accent))',
-          text: 'hsl(var(--foreground))',
-          muted: 'hsl(var(--muted-foreground))',
+          dark: 'rgb(var(--ch-canvas) / <alpha-value>)',
+          surface: 'rgb(var(--ch-surface) / <alpha-value>)',
+          accent: 'rgb(var(--ch-turf) / <alpha-value>)',
+          highlight: 'rgb(var(--ch-gold) / <alpha-value>)',
+          text: 'rgb(var(--ch-ink) / <alpha-value>)',
+          muted: 'rgb(var(--ch-ink-muted) / <alpha-value>)',
         },
         primary: {
           DEFAULT: 'hsl(var(--primary))',
@@ -91,7 +120,9 @@ const config: Config = {
         '1': 'thin',
       },
       fontFamily: {
+        display: ['"Bricolage Grotesque"', 'Inter', 'system-ui', 'sans-serif'],
         sans: ['Inter', 'system-ui', 'sans-serif'],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
       },
       keyframes: {
         'accordion-down': {

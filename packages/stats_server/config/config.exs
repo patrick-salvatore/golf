@@ -11,6 +11,19 @@ config :golf_stats_server,
   ecto_repos: [GolfStatsServer.Repo],
   generators: [timestamp_type: :utc_datetime]
 
+# Course hole-definition file storage adapter.
+# Default: local filesystem (priv/data/courses/).
+# Override in runtime.exs for production blob storage (S3, R2, etc.).
+config :golf_stats_server, :course_storage_adapter,
+  GolfStatsServer.CourseStorage.Local
+
+# Absolute path to the local course data directory.
+# In dev/test this points to the source priv/ so Mix tasks and the server
+# both read/write the same directory.
+# In a production release override this in runtime.exs or set via env var.
+config :golf_stats_server, :course_data_dir,
+  Path.expand("../priv/data/courses", __DIR__)
+
 # Configures the endpoint
 config :golf_stats_server, GolfStatsServerWeb.Endpoint,
   url: [host: "localhost"],

@@ -33,4 +33,25 @@ defmodule GolfStatsServerWeb.UserController do
     user = conn.assigns.current_user
     render(conn, :show, user: user)
   end
+
+  def update_me(conn, params) do
+    user = conn.assigns.current_user
+
+    case Accounts.update_user_profile(user, params) do
+      {:ok, updated} ->
+        render(conn, :show, user: updated)
+
+      {:error, changeset} ->
+        conn
+        |> put_status(:unprocessable_entity)
+        |> put_view(GolfStatsServerWeb.ChangesetJSON)
+        |> render("error.json", changeset: changeset)
+    end
+  end
+
+  def search(conn, params) do
+    q = Map.get(params, "q", "")
+    users = Accounts.search_users(q)
+    render(conn, :index, users: users)
+  end
 end

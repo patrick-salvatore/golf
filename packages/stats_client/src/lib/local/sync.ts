@@ -11,10 +11,13 @@
  */
 
 import { db } from '../db';
+import { courseDb } from '../course_db';
 import { isOnline } from './utils';
 import { RoundsLocalStore } from './rounds';
 import { ClubsLocalStore } from './clubs';
 import { coursesApi, clubsApi } from '../server';
+import type { HoleDefinition } from '../db';
+import { BetsStore } from '~/bets/bets_store';
 
 export async function syncPending(): Promise<void> {
   if (!isOnline()) {
@@ -52,12 +55,12 @@ export async function syncPending(): Promise<void> {
     }
   }
 
-  // ── Courses ───────────────────────────────────────────────────
-  const unsyncedCourses = await db.courses.where('notSynced').equals(1).toArray();
+  // ── Courses (reads/writes to GolfCourseDB) ────────────────────
+  const unsyncedCourses = await courseDb.courses.where('notSynced').equals(1).toArray();
   for (const course of unsyncedCourses) {
     if (!course.id) continue;
     try {
-      const holeDefs = await db.hole_definitions
+      const holeDefs: HoleDefinition[] = await courseDb.hole_definitions
         .where('courseId')
         .equals(course.id)
         .toArray();
@@ -75,10 +78,10 @@ export async function syncPending(): Promise<void> {
 
       if (course.serverId) {
         await coursesApi.updateCourse(course.serverId, payload);
-        await db.courses.update(course.id, { notSynced: false });
+        await courseDb.courses.update(course.id, { notSynced: false });
       } else {
         const serverCourse = await coursesApi.createCourse(payload);
-        await db.courses.update(course.id, {
+        await courseDb.courses.update(course.id, {
           serverId: serverCourse.id,
           notSynced: false,
         });
@@ -86,6 +89,13 @@ export async function syncPending(): Promise<void> {
     } catch (err) {
       console.warn(`[syncPending] Course ${course.id} sync failed`, err);
     }
+  }
+
+  // ── Money Games / Bets (GolfBetsDB) ───────────────────────────
+  try {
+    await BetsStore.syncPendingMatches();
+  } catch (err) {
+    console.warn('[syncPending] Bets sync failed', err);
   }
 
   console.log('[syncPending] Done');

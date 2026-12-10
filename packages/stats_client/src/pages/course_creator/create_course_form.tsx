@@ -54,8 +54,6 @@ export default function CreateCourseForm() {
     }));
   };
 
-
-
   const handleSubmit = async () => {
     try {
       setLoading(true);

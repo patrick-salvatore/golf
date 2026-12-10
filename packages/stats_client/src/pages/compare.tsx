@@ -1,6 +1,7 @@
 import { createResource, createMemo, For, Show } from 'solid-js';
-import { A, useSearchParams } from '@solidjs/router';
+import { useSearchParams } from '@solidjs/router';
 import { compareRounds, type SingleRoundStats } from '~/api/stats';
+import { ButtonLink, EmptyState, PageHeader, PageShell } from '~/components/ui';
 
 // ── Stat row definition ───────────────────────────────────────────────────
 
@@ -305,53 +306,36 @@ export default function Compare() {
   });
 
   return (
-    <div class="max-w-lg mx-auto pt-8 pb-14">
-      {/* Header */}
-      <div class="flex items-center px-4 mb-6">
-        <A
-          href="/stats"
-          class="group w-10 h-10 rounded-full bg-slate-800 flex items-center justify-center border border-white/5 mr-4 hover:bg-slate-700 transition-colors text-slate-400 hover:text-white"
-        >
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            class="h-5 w-5"
-            viewBox="0 0 20 20"
-            fill="currentColor"
-          >
-            <path
-              fill-rule="evenodd"
-              d="M9.707 16.707a1 1 0 01-1.414 0l-6-6a1 1 0 010-1.414l6-6a1 1 0 011.414 1.414L5.414 9H17a1 1 0 110 2H5.414l4.293 4.293a1 1 0 010 1.414z"
-              clip-rule="evenodd"
-            />
-          </svg>
-        </A>
-        <h1 class="text-2xl font-black text-white">Compare</h1>
-      </div>
+    <PageShell>
+      <PageHeader
+        backHref="/stats/analytics"
+        eyebrow="📊 Golf Stats"
+        eyebrowTone="sky"
+        title="Compare Rounds"
+        subtitle="Side-by-side breakdown"
+      />
 
       {/* Loading */}
       <Show when={rounds.loading}>
-        <div class="px-4 space-y-3 animate-pulse">
+        <div class="space-y-3 animate-pulse">
           {[1, 2, 3, 4].map(() => (
-            <div class="h-10 bg-slate-800 rounded-xl" />
+            <div class="h-10 bg-ch-surface border border-ch-border rounded-xl" />
           ))}
         </div>
       </Show>
 
       {/* Empty / error */}
       <Show when={!rounds.loading && (!rounds() || rounds()!.length < 2)}>
-        <div class="text-center py-20 mx-4 bg-slate-800/50 rounded-2xl border border-dashed border-slate-700">
-          <div class="text-4xl mb-3">📊</div>
-          <p class="text-white font-bold mb-1">No rounds to compare</p>
-          <p class="text-slate-400 text-sm mb-6">
-            Select 2–4 rounds from the Analytics page
-          </p>
-          <A
-            href="/stats"
-            class="inline-block bg-emerald-500 hover:bg-emerald-400 text-white font-bold px-6 py-2.5 rounded-xl transition-all"
-          >
-            Back to Stats
-          </A>
-        </div>
+        <EmptyState
+          emoji="📊"
+          title="No rounds to compare"
+          subtitle="Select 2–4 rounds from the Analytics page to compare them side by side."
+          action={
+            <ButtonLink href="/stats/analytics" variant="turf" size="sm">
+              Back to Analytics →
+            </ButtonLink>
+          }
+        />
       </Show>
 
       {/* Content */}
@@ -462,6 +446,6 @@ export default function Compare() {
           );
         }}
       </Show>
-    </div>
+    </PageShell>
   );
 }

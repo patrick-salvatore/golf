@@ -21,6 +21,7 @@ defmodule GolfStatsServer.Hole do
     field(:proximity_to_hole, :integer)
 
     belongs_to(:round, GolfStatsServer.Round)
+    has_many(:shots, GolfStatsServer.Shot, on_delete: :delete_all)
 
     timestamps(type: :utc_datetime)
   end

@@ -8,14 +8,30 @@ server {
     # *.internal hostnames at request time rather than at startup.
     resolver [fdaa::3];
 
-    # SPA routing: unknown paths fall back to index.html
+    # Never HTTP-cache SW, version manifest, webmanifest, or HTML shell
+    # so iOS & Android PWAs always detect new deploys immediately.
+    location ~* ^/(sw\.js|registerSW\.js|workbox-.*\.js|version\.json|manifest\.webmanifest|index\.html)$ {
+        add_header Cache-Control "no-cache, no-store, must-revalidate" always;
+        add_header Pragma "no-cache" always;
+        add_header Expires "0" always;
+        try_files $uri =404;
+    }
+
+    # Content-hashed Vite assets can be cached forever
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+    }
+
+    # SPA routing: unknown paths fall back to fresh index.html (never cached)
     location / {
+        add_header Cache-Control "no-cache, no-store, must-revalidate" always;
+        add_header Pragma "no-cache" always;
+        add_header Expires "0" always;
         try_files $uri $uri/ /index.html;
     }
 
     # Proxy all /api/ requests to the Phoenix backend on the internal network.
-    # Using a variable for proxy_pass forces per-request DNS resolution,
-    # which is required for Fly's .internal service discovery.
     location /api/ {
         set $upstream_app ${API_URL};
         proxy_pass $upstream_app;
@@ -32,5 +48,22 @@ server {
         proxy_buffering on;
         proxy_buffer_size 4k;
         proxy_buffers     8 4k;
+    }
+
+    # Proxy Phoenix Channel WebSockets (/socket) for live Money Games sync
+    location /socket {
+        set $upstream_app ${API_URL};
+        proxy_pass $upstream_app;
+
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
     }
 }

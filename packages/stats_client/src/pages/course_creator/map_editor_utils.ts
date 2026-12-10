@@ -32,7 +32,8 @@ export const SATELLITE_STYLE = {
 };
 
 export const DRAW_STYLES: any[] = [
-  // LineString styles (for trajectory) - Inactive with hover
+  // LineString styles — Inactive with hover
+  // Trajectory = blue, OOB = white dashed, Red Lateral = solid red, Yellow Water = yellow
   {
     id: 'gl-draw-line-inactive',
     type: 'line',
@@ -42,42 +43,63 @@ export const DRAW_STYLES: any[] = [
       ['==', '$type', 'LineString'],
       ['!=', 'mode', 'static'],
     ],
-    layout: {
-      'line-cap': 'round',
-      'line-join': 'round',
-    },
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: {
       'line-color': [
         'case',
+        ['==', ['get', 'user_hazardType'], 'out_of_bounds'],
+        '#ffffff', // white USGA OOB line
+        ['==', ['get', 'user_hazardType'], 'lateral_water'],
+        '#ef4444', // red lateral penalty line
+        ['==', ['get', 'user_hazardType'], 'water'],
+        '#facc15', // yellow penalty line
+        ['==', ['get', 'user_hazardType'], 'trees'],
+        '#10b981', // tree line
+        // trajectory — hover-aware blue
         ['boolean', ['feature-state', 'hover'], false],
-        '#60A5FA', // Lighter blue on hover
+        '#60A5FA',
         '#3B82F6',
       ],
       'line-width': [
         'case',
         ['boolean', ['feature-state', 'hover'], false],
-        5, // Thicker on hover
-        3,
+        5,
+        3.5,
       ],
-      'line-dasharray': [2, 2],
+      'line-dasharray': [
+        'case',
+        ['==', ['get', 'user_hazardType'], 'out_of_bounds'],
+        ['literal', [5, 3]],
+        ['==', ['get', 'user_hazardType'], 'lateral_water'],
+        ['literal', [1, 0]],
+        ['==', ['get', 'user_hazardType'], 'water'],
+        ['literal', [4, 2]],
+        ['literal', [2, 2]],
+      ],
     },
   },
-  // LineString styles (for trajectory) - Active/Drawing
+  // LineString styles — Active/Drawing
   {
     id: 'gl-draw-line-active',
     type: 'line',
     filter: ['all', ['==', 'active', 'true'], ['==', '$type', 'LineString']],
-    layout: {
-      'line-cap': 'round',
-      'line-join': 'round',
-    },
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: {
-      'line-color': '#2563EB',
+      'line-color': [
+        'case',
+        ['==', ['get', 'user_hazardType'], 'out_of_bounds'],
+        '#ffffff',
+        ['==', ['get', 'user_hazardType'], 'lateral_water'],
+        '#ef4444',
+        ['==', ['get', 'user_hazardType'], 'water'],
+        '#facc15',
+        '#2563EB',
+      ],
       'line-width': 4,
       'line-dasharray': [2, 1],
     },
   },
-  // Polygon Fill (Inactive) with hover
+  // Polygon Fill (Inactive) with hover — colour varies by type / hazard subtype
   {
     id: 'gl-draw-polygon-fill-inactive',
     type: 'fill',
@@ -90,15 +112,35 @@ export const DRAW_STYLES: any[] = [
     paint: {
       'fill-color': [
         'case',
+        ['==', ['get', 'user_type'], 'fairway'],
+        '#84cc16', // lime green for fairway
+        ['==', ['get', 'user_hazardType'], 'water'],
+        '#3b82f6', // blue fill for yellow water penalty
+        ['==', ['get', 'user_hazardType'], 'lateral_water'],
+        '#ef4444', // red fill for lateral penalty
+        ['==', ['get', 'user_hazardType'], 'bunker'],
+        '#f59e0b', // warm sand amber for bunker
+        ['==', ['get', 'user_hazardType'], 'trees'],
+        '#065f46', // deep forest green for trees / no-go
+        ['==', ['get', 'user_hazardType'], 'out_of_bounds'],
+        '#ffffff', // white translucent for OOB area
+        // default — green shape
         ['boolean', ['feature-state', 'hover'], false],
-        '#34D399', // Lighter green on hover
+        '#34D399',
         '#10b981',
       ],
       'fill-opacity': [
         'case',
+        ['==', ['get', 'user_type'], 'fairway'],
+        [
+          'case',
+          ['boolean', ['feature-state', 'hover'], false],
+          0.26,
+          0.16,
+        ],
         ['boolean', ['feature-state', 'hover'], false],
-        0.35, // More opaque on hover
-        0.2,
+        0.4,
+        0.28,
       ],
     },
   },
@@ -108,8 +150,21 @@ export const DRAW_STYLES: any[] = [
     type: 'fill',
     filter: ['all', ['==', 'active', 'true'], ['==', '$type', 'Polygon']],
     paint: {
-      'fill-color': '#10b981',
-      'fill-opacity': 0.2,
+      'fill-color': [
+        'case',
+        ['==', ['get', 'user_type'], 'fairway'],
+        '#84cc16',
+        ['==', ['get', 'user_hazardType'], 'water'],
+        '#3b82f6',
+        ['==', ['get', 'user_hazardType'], 'lateral_water'],
+        '#ef4444',
+        ['==', ['get', 'user_hazardType'], 'bunker'],
+        '#f59e0b',
+        ['==', ['get', 'user_hazardType'], 'trees'],
+        '#065f46',
+        '#10b981',
+      ],
+      'fill-opacity': 0.28,
     },
   },
   // Polygon Outline (Inactive) with hover
@@ -122,21 +177,30 @@ export const DRAW_STYLES: any[] = [
       ['==', '$type', 'Polygon'],
       ['!=', 'mode', 'static'],
     ],
-    layout: {
-      'line-cap': 'round',
-      'line-join': 'round',
-    },
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: {
       'line-color': [
         'case',
+        ['==', ['get', 'user_type'], 'fairway'],
+        '#a3e635',
+        ['==', ['get', 'user_hazardType'], 'water'],
+        '#facc15', // yellow penalty outline
+        ['==', ['get', 'user_hazardType'], 'lateral_water'],
+        '#f87171', // red lateral outline
+        ['==', ['get', 'user_hazardType'], 'bunker'],
+        '#fbbf24',
+        ['==', ['get', 'user_hazardType'], 'trees'],
+        '#34d399',
+        ['==', ['get', 'user_hazardType'], 'out_of_bounds'],
+        '#ffffff',
         ['boolean', ['feature-state', 'hover'], false],
-        '#34D399', // Lighter green on hover
+        '#34D399',
         '#10b981',
       ],
       'line-width': [
         'case',
         ['boolean', ['feature-state', 'hover'], false],
-        3, // Thicker on hover
+        3.5,
         2,
       ],
     },
@@ -146,16 +210,13 @@ export const DRAW_STYLES: any[] = [
     id: 'gl-draw-polygon-stroke-active',
     type: 'line',
     filter: ['all', ['==', 'active', 'true'], ['==', '$type', 'Polygon']],
-    layout: {
-      'line-cap': 'round',
-      'line-join': 'round',
-    },
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: {
-      'line-color': '#ef4444', // Red for active selection
-      'line-width': 2,
+      'line-color': '#ef4444',
+      'line-width': 2.5,
     },
   },
-  // Points (Slope/Markers) - Inactive with hover
+  // Points (Slope / Layup / Drop Zone Markers) - Inactive with hover
   {
     id: 'gl-draw-point-inactive',
     type: 'circle',
@@ -169,20 +230,24 @@ export const DRAW_STYLES: any[] = [
       'circle-radius': [
         'case',
         ['boolean', ['feature-state', 'hover'], false],
-        8, // Larger on hover
-        5,
+        9,
+        6,
       ],
       'circle-color': [
         'case',
+        ['==', ['get', 'user_kind'], 'drop_zone'],
+        '#a855f7', // purple for Drop Zone
+        ['==', ['get', 'user_type'], 'layup'],
+        '#06b6d4', // cyan for Layup / Aiming Target
         ['boolean', ['feature-state', 'hover'], false],
-        '#FCD34D', // Lighter yellow on hover
+        '#FCD34D',
         '#fbb03b',
       ],
       'circle-stroke-width': [
         'case',
         ['boolean', ['feature-state', 'hover'], false],
-        2, // Thicker stroke on hover
-        1,
+        2.5,
+        1.5,
       ],
       'circle-stroke-color': '#fff',
     },
@@ -275,8 +340,7 @@ export function ensureHeatmapLayer(m: maplibregl.Map) {
     m.addSource(HEATMAP_SRC, {
       type: 'geojson',
       data: { type: 'FeatureCollection', features: [] },
-      generatedId: true,
-      promotedId: 'id'
+      generateId: true,
     } as any);
   }
 

@@ -9,7 +9,17 @@ defmodule GolfStatsServer.Courses.Course do
     field(:lat, :float)
     field(:lng, :float)
     field(:status, :string, default: "draft")
-    has_many(:hole_definitions, GolfStatsServer.Courses.HoleDefinition)
+
+    # Unique identifier used as the file storage key.
+    # Generated automatically on insert; never changes after creation.
+    field(:uuid, :string)
+
+    # Relative storage path for the holes JSON file, e.g.:
+    #   "drafts/{uuid}/holes.json"
+    #   "published/{uuid}/holes.json"
+    # Nil until the first save_course_holes/2 call.
+    field(:hole_definitions_path, :string)
+
     belongs_to(:user, GolfStatsServer.Accounts.User)
 
     timestamps(type: :utc_datetime)
@@ -18,9 +28,18 @@ defmodule GolfStatsServer.Courses.Course do
   @doc false
   def changeset(course, attrs) do
     course
-    |> cast(attrs, [:name, :city, :state, :lat, :lng, :status, :user_id])
+    |> cast(attrs, [:name, :city, :state, :lat, :lng, :status, :user_id,
+                    :uuid, :hole_definitions_path])
     |> validate_required([:name])
     |> validate_inclusion(:status, ["draft", "published"])
-    |> cast_assoc(:hole_definitions, with: &GolfStatsServer.Courses.HoleDefinition.changeset/2)
+    |> put_uuid_if_missing()
+  end
+
+  # Auto-generate a UUID on insert when one hasn't been supplied.
+  defp put_uuid_if_missing(changeset) do
+    case get_field(changeset, :uuid) do
+      nil -> put_change(changeset, :uuid, Ecto.UUID.generate())
+      _   -> changeset
+    end
   end
 end

@@ -11,10 +11,17 @@ import {
   WedgeIcon,
   PutterIcon,
 } from '../components/club_icons';
+import {
+  AlertBanner,
+  Badge,
+  Button,
+  Card,
+  PageHeader,
+  PageShell,
+  SectionHeader,
+} from '~/components/ui';
 
-const getIcon = (
-  type: string,
-): ((props: { class?: string }) => JSX.Element) => {
+const getIcon = (type: string): ((props: { class?: string }) => JSX.Element) => {
   switch (type) {
     case 'driver':
       return DriverIcon;
@@ -34,7 +41,6 @@ const getIcon = (
 };
 
 type OnboardingState = {
-  username: string;
   isSubmitting: boolean;
   error: string;
   selectedClubIds: Set<number>;
@@ -46,7 +52,6 @@ const Onboarding = () => {
   const { completeOnboarding } = useOnboarding();
 
   const [state, setState] = createStore<OnboardingState>({
-    username: '',
     isSubmitting: false,
     error: '',
     selectedClubIds: new Set(),
@@ -54,32 +59,20 @@ const Onboarding = () => {
     isLoadingClubs: false,
   });
 
-  // Check if user exists and skip to bag step
   onMount(async () => {
-    await loadClubDefinitions();
-  });
-
-  const loadClubDefinitions = async () => {
     try {
       setState('isLoadingClubs', true);
       const definitions = await ClubsLocalStore.getClubDefinitionsFromServer();
-      // Group by category
       const grouped: Record<string, ClubDefinition[]> = {};
       definitions.forEach((club) => {
-        if (!grouped[club.category]) {
-          grouped[club.category] = [];
-        }
+        if (!grouped[club.category]) grouped[club.category] = [];
         grouped[club.category].push(club);
       });
-
       setState('availableClubs', grouped);
 
-      // Set default selections using club definition IDs
       const defaults = new Set<number>();
       definitions.forEach((club) => {
-        if (club.default_selected && club.id) {
-          defaults.add(club.id);
-        }
+        if (club.default_selected && club.id) defaults.add(club.id);
       });
       setState('selectedClubIds', defaults);
     } catch (e) {
@@ -88,15 +81,12 @@ const Onboarding = () => {
     } finally {
       setState('isLoadingClubs', false);
     }
-  };
+  });
 
   const toggleClub = (clubId: number) => {
     const newSet = new Set(state.selectedClubIds);
-    if (newSet.has(clubId)) {
-      newSet.delete(clubId);
-    } else {
-      newSet.add(clubId);
-    }
+    if (newSet.has(clubId)) newSet.delete(clubId);
+    else newSet.add(clubId);
     setState('selectedClubIds', newSet);
   };
 
@@ -110,13 +100,7 @@ const Onboarding = () => {
     setState('error', '');
 
     try {
-      // Convert selected club IDs to array
-      const clubDefinitionIds = Array.from(state.selectedClubIds);
-
-      // Create bag on server and sync to IndexedDB
-      await ClubsLocalStore.createBag(clubDefinitionIds);
-
-      // Complete onboarding
+      await ClubsLocalStore.createBag(Array.from(state.selectedClubIds));
       completeOnboarding();
     } catch (e) {
       console.error('Failed to create bag:', e);
@@ -126,119 +110,102 @@ const Onboarding = () => {
   };
 
   return (
-    <div class="min-h-screen bg-golf-dark flex-col items-center justify-center p-6">
-      <header class="mb-8 text-center">
-        <h1 class="text-3xl font-bold text-white mb-2">Build Your Bag</h1>
-        <p class="text-gray-400">
-          Select the clubs you typically carry. You can change this later.
-        </p>
-      </header>
+    <PageShell size="sm" paddedBottom>
+      <PageHeader
+        centered
+        eyebrow="Golf Stats Setup"
+        eyebrowTone="turf"
+        title="Build Your Bag"
+        subtitle="Select the clubs you carry so Golf Stats tracks your distances accurately."
+      />
 
       <Show when={state.error}>
-        <div class="mb-4 bg-red-500/20 border border-red-500/50 text-red-200 p-3 rounded-lg text-sm">
-          {state.error}
-        </div>
+        <AlertBanner tone="coral" icon="🚨" description={state.error} />
       </Show>
 
       <Show
         when={!state.isLoadingClubs}
         fallback={
           <div class="flex justify-center py-12">
-            <div class="w-8 h-8 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+            <div class="w-8 h-8 border-2 border-ch-turf border-t-transparent rounded-full animate-spin" />
           </div>
         }
       >
-        <div class="space-y-6 mb-24 px-10">
+        <div class="space-y-6">
           <For each={Object.keys(state.availableClubs)}>
             {(category) => (
-              <div>
-                <h3 class="text-lg font-semibold text-white mb-3">
-                  {category}
-                </h3>
-                <div class="grid grid-cols-2 gap-3">
+              <section class="space-y-2.5">
+                <SectionHeader
+                  title={category}
+                  tone="turf"
+                  rightSlot={
+                    <Badge tone="muted" size="xs">
+                      {state.availableClubs[category].length}
+                    </Badge>
+                  }
+                />
+                <div class="grid grid-cols-2 gap-2.5">
                   <For each={state.availableClubs[category]}>
                     {(club) => {
                       const Icon = getIcon(club.type);
                       const isSelected = () =>
-                        club.id !== undefined &&
-                        state.selectedClubIds.has(club.id);
+                        club.id !== undefined && state.selectedClubIds.has(club.id);
                       return (
-                        <button
-                          type="button"
+                        <Card
+                          tone={isSelected() ? 'turf' : 'default'}
+                          padding="md"
+                          interactive
                           onClick={() => club.id && toggleClub(club.id)}
-                          classList={{
-                            'relative flex flex-col items-center p-4 rounded-xl transition-all duration-200': true,
-                            'bg-emerald-600/20 border-2 border-emerald-500 shadow-lg shadow-emerald-500/20':
-                              isSelected(),
-                            'bg-golf-surface border-2 border-white/10 hover:border-white/20':
-                              !isSelected(),
-                          }}
+                          class="relative flex flex-col items-center gap-2 text-center"
                         >
-                          <Icon
-                            class={
+                          <div
+                            class={`w-12 h-12 rounded-2xl flex items-center justify-center ${
                               isSelected()
-                                ? 'w-12 h-12 text-emerald-400'
-                                : 'w-12 h-12 text-white/60'
-                            }
-                          />
+                                ? 'bg-ch-turf text-ch-turf-ink'
+                                : 'bg-ch-raised text-ch-muted'
+                            }`}
+                          >
+                            <Icon class="w-7 h-7" />
+                          </div>
                           <span
-                            class={
-                              isSelected()
-                                ? 'mt-2 text-sm font-medium text-white'
-                                : 'mt-2 text-sm font-medium text-white/60'
-                            }
+                            class={`font-display font-bold text-sm ${
+                              isSelected() ? 'text-ch-ink' : 'text-ch-muted'
+                            }`}
                           >
                             {club.name}
                           </span>
                           <Show when={isSelected()}>
-                            <div class="absolute top-2 right-2 w-5 h-5 bg-emerald-500 rounded-full flex items-center justify-center">
-                              <svg
-                                class="w-3 h-3 text-white"
-                                fill="none"
-                                viewBox="0 0 24 24"
-                                stroke="currentColor"
-                              >
-                                <path
-                                  stroke-linecap="round"
-                                  stroke-linejoin="round"
-                                  stroke-width="3"
-                                  d="M5 13l4 4L19 7"
-                                />
-                              </svg>
-                            </div>
+                            <span class="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-ch-turf text-ch-turf-ink text-[10px] font-black flex items-center justify-center">
+                              ✓
+                            </span>
                           </Show>
-                        </button>
+                        </Card>
                       );
                     }}
                   </For>
                 </div>
-              </div>
+              </section>
             )}
           </For>
         </div>
 
-        {/* Fixed bottom bar */}
-        <div class="fixed bottom-0 left-0 right-0 bg-golf-surface border-t border-white/10 p-4">
-          <div class="max-w-2xl mx-auto">
-            <button
+        <div class="fixed bottom-0 inset-x-0 z-40 bg-ch-surface/95 backdrop-blur-md border-t-[1.5px] border-ch-border p-3">
+          <div class="max-w-md mx-auto">
+            <Button
+              variant="turf"
+              size="lg"
+              fullWidth
+              loading={state.isSubmitting}
+              disabled={state.selectedClubIds.size === 0}
               onClick={handleBagSubmit}
-              disabled={state.isSubmitting || state.selectedClubIds.size === 0}
-              class="w-full btn-primary disabled:opacity-50 flex justify-center items-center"
             >
-              <Show
-                when={!state.isSubmitting}
-                fallback={
-                  <div class="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                }
-              >
-                Complete Setup ({state.selectedClubIds.size}{' '}
-                {state.selectedClubIds.size === 1 ? 'club' : 'clubs'})
-              </Show>
-            </button>
+              Complete Bag Setup ({state.selectedClubIds.size}{' '}
+              {state.selectedClubIds.size === 1 ? 'club' : 'clubs'})
+            </Button>
           </div>
         </div>
       </Show>
-    </div>
+    </PageShell>
   );
 };
 

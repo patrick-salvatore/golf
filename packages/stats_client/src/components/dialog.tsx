@@ -6,83 +6,39 @@ import {
 } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { dialogSignal, closeDialog, type AlertVariant } from '~/lib/dialog';
+import { Button, type ButtonVariant } from '~/components/ui';
 
-// ── Icons ─────────────────────────────────────────────────────
-
-const IconInfo = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-      d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-  </svg>
-);
-
-const IconSuccess = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-      d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-  </svg>
-);
-
-const IconWarning = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-      d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-  </svg>
-);
-
-const IconError = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-      d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
-  </svg>
-);
-
-const IconConfirm = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-      d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-  </svg>
-);
-
-// ── Variant config ────────────────────────────────────────────
-
-type VariantConfig = {
-  icon: Component;
-  iconBg: string;
-  iconColor: string;
-  titleColor: string;
-};
-
-const VARIANT: Record<AlertVariant, VariantConfig> = {
+const VARIANT: Record<
+  AlertVariant,
+  { emoji: string; badgeBg: string; titleColor: string; btnVariant: ButtonVariant }
+> = {
   info: {
-    icon: IconInfo,
-    iconBg: 'bg-blue-500/15',
-    iconColor: 'text-blue-400',
-    titleColor: 'text-white',
+    emoji: 'ℹ️',
+    badgeBg: 'bg-ch-sky/20 border-ch-sky/40',
+    titleColor: 'text-ch-sky',
+    btnVariant: 'sky',
   },
   success: {
-    icon: IconSuccess,
-    iconBg: 'bg-emerald-500/15',
-    iconColor: 'text-emerald-400',
-    titleColor: 'text-emerald-400',
+    emoji: '🏆',
+    badgeBg: 'bg-ch-turf/20 border-ch-turf/40',
+    titleColor: 'text-ch-turf',
+    btnVariant: 'turf',
   },
   warning: {
-    icon: IconWarning,
-    iconBg: 'bg-amber-500/15',
-    iconColor: 'text-amber-400',
-    titleColor: 'text-amber-400',
+    emoji: '⚡',
+    badgeBg: 'bg-ch-gold/20 border-ch-gold/40',
+    titleColor: 'text-ch-gold',
+    btnVariant: 'gold',
   },
   error: {
-    icon: IconError,
-    iconBg: 'bg-red-500/15',
-    iconColor: 'text-red-400',
-    titleColor: 'text-red-400',
+    emoji: '🚨',
+    badgeBg: 'bg-ch-coral/20 border-ch-coral/40',
+    titleColor: 'text-ch-coral',
+    btnVariant: 'coral',
   },
 };
 
-// ── Bottom sheet ──────────────────────────────────────────────
-
-const DISMISS_THRESHOLD = 80; // px dragged down to auto-dismiss
+const DISMISS_THRESHOLD = 80;
 
 export const Dialog: Component = () => {
   const config = dialogSignal;
@@ -92,14 +48,11 @@ export const Dialog: Component = () => {
   const [translateY, setTranslateY] = createSignal(0);
 
   let touchStartY = 0;
-  let sheetEl: HTMLDivElement | undefined;
 
-  // Open animation when a dialog is set
   createEffect(() => {
     if (config()) {
       setClosing(false);
       setTranslateY(0);
-      // Tiny delay so the initial translate-y-full is painted first
       requestAnimationFrame(() => setVisible(true));
     } else {
       setVisible(false);
@@ -109,7 +62,6 @@ export const Dialog: Component = () => {
 
   const dismiss = (confirmed = false) => {
     setClosing(true);
-    // Wait for the slide-out CSS transition to finish (~300ms) then clear
     setTimeout(() => {
       const cfg = config();
       if (!cfg) return;
@@ -117,17 +69,13 @@ export const Dialog: Component = () => {
       if (cfg.type === 'alert') {
         cfg.onClose?.();
       } else if (cfg.type === 'confirm') {
-        if (confirmed) {
-          cfg.onConfirm();
-        } else {
-          cfg.onCancel?.();
-        }
+        if (confirmed) cfg.onConfirm();
+        else cfg.onCancel?.();
       }
       closeDialog();
-    }, 280);
+    }, 260);
   };
 
-  // Swipe-to-dismiss — alerts only
   const onTouchStart = (e: TouchEvent) => {
     const cfg = config();
     if (!cfg || cfg.type === 'confirm') return;
@@ -144,14 +92,10 @@ export const Dialog: Component = () => {
   const onTouchEnd = () => {
     const cfg = config();
     if (!cfg || cfg.type === 'confirm') return;
-    if (translateY() > DISMISS_THRESHOLD) {
-      dismiss(false);
-    } else {
-      setTranslateY(0);
-    }
+    if (translateY() > DISMISS_THRESHOLD) dismiss(false);
+    else setTranslateY(0);
   };
 
-  // Backdrop click — alerts only
   const onBackdropClick = (e: MouseEvent) => {
     if ((e.target as HTMLElement).dataset.backdrop !== 'true') return;
     const cfg = config();
@@ -164,69 +108,62 @@ export const Dialog: Component = () => {
       {(cfg) => (
         <Portal>
           <div
-            class="fixed inset-0 z-50 flex items-end justify-center"
+            class="fixed inset-0 z-[70] flex items-end sm:items-center justify-center sm:p-4"
             data-backdrop="true"
             onClick={onBackdropClick}
             style={{
               'background-color': closing()
                 ? 'rgba(0,0,0,0)'
                 : visible()
-                  ? 'rgba(0,0,0,0.6)'
+                  ? 'rgba(0,0,0,0.68)'
                   : 'rgba(0,0,0,0)',
-              transition: 'background-color 280ms ease',
+              transition: 'background-color 260ms ease',
             }}
           >
             <div
-              ref={sheetEl}
-              class="w-full max-w-lg bg-slate-900 rounded-t-2xl border-t border-white/10 shadow-2xl"
+              class="w-full max-w-md bg-ch-surface rounded-t-3xl sm:rounded-3xl border-t-[1.5px] sm:border-[1.5px] border-ch-border shadow-2xl"
               style={{
                 transform: closing()
                   ? 'translateY(100%)'
                   : visible()
                     ? `translateY(${translateY()}px)`
                     : 'translateY(100%)',
-                transition: closing() || translateY() === 0
-                  ? 'transform 280ms cubic-bezier(0.32,0.72,0,1)'
-                  : 'none',
+                transition:
+                  closing() || translateY() === 0
+                    ? 'transform 260ms cubic-bezier(0.32,0.72,0,1)'
+                    : 'none',
               }}
               onTouchStart={onTouchStart}
               onTouchMove={onTouchMove}
               onTouchEnd={onTouchEnd}
             >
-              {/* Drag handle — visual only on confirm, functional on alert */}
               <div class="flex justify-center pt-3 pb-1">
-                <div class={`w-10 h-1 rounded-full ${
-                  cfg().type === 'confirm' ? 'bg-slate-700' : 'bg-slate-600'
-                }`} />
+                <div class="w-10 h-1.5 rounded-full bg-ch-border-strong" />
               </div>
 
-              <div class="px-6 pb-8 pt-2">
-                {/* Icon + title */}
+              <div class="px-6 pb-7 pt-2">
                 <div class="flex flex-col items-center text-center mb-5">
                   <Show
                     when={cfg().type === 'alert'}
                     fallback={
-                      <div class={`w-14 h-14 rounded-full flex items-center justify-center mb-3 ${
-                        cfg().type === 'confirm' && (cfg() as any).destructive
-                          ? 'bg-red-500/15'
-                          : 'bg-slate-700'
-                      }`}>
-                        <div class={
+                      <div
+                        class={`w-14 h-14 rounded-2xl border-[1.5px] flex items-center justify-center text-2xl mb-3 ${
                           cfg().type === 'confirm' && (cfg() as any).destructive
-                            ? 'text-red-400'
-                            : 'text-slate-300'
-                        }>
-                          <IconConfirm />
-                        </div>
+                            ? 'bg-ch-coral/20 border-ch-coral/40'
+                            : 'bg-ch-gold/20 border-ch-gold/40'
+                        }`}
+                      >
+                        {cfg().type === 'confirm' && (cfg() as any).destructive ? '⚠️' : '⛳'}
                       </div>
                     }
                   >
                     {(() => {
                       const v = VARIANT[(cfg() as any).variant as AlertVariant];
-                      const Icon = v.icon;
                       return (
-                        <div class={`w-14 h-14 rounded-full flex items-center justify-center mb-3 ${v.iconBg}`}>
-                          <div class={v.iconColor}><Icon /></div>
+                        <div
+                          class={`w-14 h-14 rounded-2xl border-[1.5px] flex items-center justify-center text-2xl mb-3 ${v.badgeBg}`}
+                        >
+                          {v.emoji}
                         </div>
                       );
                     })()}
@@ -234,60 +171,48 @@ export const Dialog: Component = () => {
 
                   <Show when={cfg().title}>
                     {(title) => {
-                      const titleColor = cfg().type === 'alert'
-                        ? VARIANT[(cfg() as any).variant as AlertVariant].titleColor
-                        : cfg().type === 'confirm' && (cfg() as any).destructive
-                          ? 'text-red-400'
-                          : 'text-white';
+                      const titleColor =
+                        cfg().type === 'alert'
+                          ? VARIANT[(cfg() as any).variant as AlertVariant].titleColor
+                          : cfg().type === 'confirm' && (cfg() as any).destructive
+                            ? 'text-ch-coral'
+                            : 'text-ch-ink';
                       return (
-                        <h2 class={`text-lg font-bold mb-1 ${titleColor}`}>
+                        <h2 class={`font-display text-xl font-extrabold mb-1 ${titleColor}`}>
                           {title()}
                         </h2>
                       );
                     }}
                   </Show>
 
-                  <p class="text-slate-300 text-sm leading-relaxed">
-                    {cfg().message}
-                  </p>
+                  <p class="text-ch-muted text-sm leading-relaxed">{cfg().message}</p>
                 </div>
 
-                {/* Actions */}
                 <Show
                   when={cfg().type === 'alert'}
                   fallback={
-                    // Confirm buttons
-                    <div class="flex gap-3">
-                      <button
-                        onClick={() => dismiss(false)}
-                        class="flex-1 py-3.5 rounded-xl font-bold text-sm bg-slate-800 hover:bg-slate-700 text-slate-300 border border-white/10 transition-colors"
-                      >
+                    <div class="grid grid-cols-2 gap-3">
+                      <Button variant="surface" size="md" onClick={() => dismiss(false)}>
                         {(cfg() as any).cancelLabel ?? 'Cancel'}
-                      </button>
-                      <button
+                      </Button>
+                      <Button
+                        variant={(cfg() as any).destructive ? 'coral' : 'gold'}
+                        size="md"
                         onClick={() => dismiss(true)}
-                        class={`flex-1 py-3.5 rounded-xl font-bold text-sm text-white transition-colors ${
-                          (cfg() as any).destructive
-                            ? 'bg-red-500 hover:bg-red-400'
-                            : 'bg-emerald-500 hover:bg-emerald-400'
-                        }`}
                       >
                         {(cfg() as any).confirmLabel ?? 'Confirm'}
-                      </button>
+                      </Button>
                     </div>
                   }
                 >
-                  {/* Alert button */}
-                  <button
+                  <Button
+                    variant={VARIANT[(cfg() as any).variant as AlertVariant]?.btnVariant ?? 'gold'}
+                    size="md"
+                    fullWidth
                     onClick={() => dismiss(false)}
-                    class={`w-full py-3.5 rounded-xl font-bold text-sm text-white transition-colors ${
-                      VARIANT[(cfg() as any).variant as AlertVariant]?.iconColor
-                        .replace('text-', 'bg-')
-                        .replace('-400', '-500')
-                    } hover:opacity-90`}
                   >
                     {(cfg() as any).confirmLabel ?? 'Got it'}
-                  </button>
+                  </Button>
                 </Show>
               </div>
             </div>

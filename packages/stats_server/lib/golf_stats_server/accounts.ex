@@ -47,6 +47,34 @@ defmodule GolfStatsServer.Accounts do
   end
 
   @doc """
+  Searches users by username or display_name prefix/substring.
+  """
+  def search_users(query, limit \\ 15) do
+    q = String.trim(query || "")
+
+    if q == "" do
+      User
+      |> order_by([u], asc: u.username)
+      |> limit(^limit)
+      |> Repo.all()
+    else
+      pattern = "%#{q}%"
+
+      User
+      |> where([u], like(u.username, ^pattern) or like(u.display_name, ^pattern))
+      |> order_by([u], asc: u.username)
+      |> limit(^limit)
+      |> Repo.all()
+    end
+  end
+
+  def update_user_profile(%User{} = user, attrs) do
+    user
+    |> User.profile_changeset(attrs)
+    |> Repo.update()
+  end
+
+  @doc """
   Creates a user.
 
   ## Examples

@@ -7,6 +7,11 @@ export interface StatsParams {
   perRound?: boolean;
 }
 
+export interface ClubStatEntry {
+  club_definition_id: number;
+  usage_count: number;
+}
+
 export interface PerRoundStats {
   id: number;
   date: string;
@@ -26,9 +31,13 @@ export interface PerRoundStats {
   three_putts: number;
   one_putts: number;
   sg_putting: number | null;
+  sg_ott: number | null;
+  sg_app: number | null;
+  sg_arg: number | null;
   scrambling_pct: number;
   up_and_down_pct: number;
   sand_save_pct: number;
+  club_stats: ClubStatEntry[];
 }
 
 export interface DashboardStats {
@@ -74,6 +83,20 @@ export interface DashboardStats {
   sg_putting: {
     avg_per_round: number | null;
   };
+
+  sg_ott: {
+    avg_per_round: number | null;
+  };
+
+  sg_app: {
+    avg_per_round: number | null;
+  };
+
+  sg_arg: {
+    avg_per_round: number | null;
+  };
+
+  club_stats: ClubStatEntry[];
 
   scrambling: {
     pct: number;
@@ -129,10 +152,14 @@ export interface SingleRoundStats {
   avg_par5: number | null;
 
   sg_putting: number | null;
+  sg_ott: number | null;
+  sg_app: number | null;
+  sg_arg: number | null;
   scrambling_pct: number;
   up_and_down_pct: number;
   sand_save_pct: number;
   penalty_drops_total: number;
+  club_stats: ClubStatEntry[];
 }
 
 export async function getRoundStats(serverId: number): Promise<SingleRoundStats> {

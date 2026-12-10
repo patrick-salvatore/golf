@@ -47,7 +47,10 @@ export const HolesLocalStore = {
     }
 
     // No existing row — insert fresh.
-    const newHole: Hole = { ...hole, roundId, notSynced: true };
+    // Destructure away any fields that don't belong in the Hole schema
+    // (e.g. `shots` from LocalHole) so reactive proxies never reach IndexedDB.
+    const { shots: _shots, ...holeFields } = hole as any;
+    const newHole: Hole = { ...holeFields, roundId, notSynced: true };
     const id = await db.holes.add(newHole);
     return { ...newHole, id };
   },
@@ -61,14 +64,17 @@ export const HolesLocalStore = {
           .equals([roundId, hole.holeNumber])
           .first();
 
+        // Strip any non-Hole fields (e.g. `shots`) before writing to IndexedDB.
+        const { shots: _shots, ...holeFields } = hole as any;
+
         if (existing) {
           await db.holes.update(existing.id!, {
-            ...hole,
+            ...holeFields,
             roundId,
             notSynced: true,
           });
         } else {
-          await db.holes.add({ ...hole, roundId, notSynced: true } as Hole);
+          await db.holes.add({ ...holeFields, roundId, notSynced: true } as Hole);
         }
       }
 

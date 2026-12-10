@@ -1,4 +1,5 @@
-import type { Component, Accessor, Setter } from "solid-js";
+import type { Component, Accessor, Setter } from 'solid-js';
+import { Card, ParSelector, ScoreGlyph } from '~/components/ui';
 
 interface ScoreInputProps {
   par: Accessor<number>;
@@ -7,70 +8,43 @@ interface ScoreInputProps {
   setScore: Setter<number>;
 }
 
-const getScoreColor = (par: number, score: number) => {
-  const diff = score - par;
-  if (diff <= -2) return "text-amber-400"; // Eagle
-  if (diff === -1) return "text-emerald-400"; // Birdie
-  if (diff === 0) return "text-white"; // Par
-  if (diff === 1) return "text-orange-400"; // Bogey
-  return "text-red-400"; // Double+
-};
-
 export const ScoreInput: Component<ScoreInputProps> = (props) => {
   return (
-    <div class="grid grid-cols-2 gap-4">
-      {/* Par */}
-      <div class="card flex flex-col items-center justify-center py-6">
-        <label class="text-slate-400 text-xs font-bold uppercase tracking-wider mb-4">
+    <div class="grid grid-cols-2 gap-3">
+      <Card padding="md" class="flex flex-col items-center justify-center py-5 gap-3">
+        <span class="text-[10px] font-black uppercase tracking-widest text-ch-muted">
           Par
-        </label>
-        <div class="flex items-center space-x-4">
-          <button
-            onClick={() => props.setPar((p) => Math.max(3, p - 1))}
-            class="w-10 h-10 rounded-full bg-slate-800 text-white hover:bg-slate-700 flex items-center justify-center font-bold text-xl active:bg-slate-600 transition-colors"
-          >
-            -
-          </button>
-          <span class="text-4xl font-black text-white w-8 text-center">
-            {props.par()}
-          </span>
-          <button
-            onClick={() => props.setPar((p) => Math.min(5, p + 1))}
-            class="w-10 h-10 rounded-full bg-slate-800 text-white hover:bg-slate-700 flex items-center justify-center font-bold text-xl active:bg-slate-600 transition-colors"
-          >
-            +
-          </button>
-        </div>
-      </div>
+        </span>
+        <ParSelector
+          value={props.par()}
+          onChange={(v) => props.setPar(v)}
+          size="md"
+          showLabel={false}
+        />
+      </Card>
 
-      {/* Score */}
-      <div class="card flex flex-col items-center justify-center py-6 border-emerald-500/30 bg-gradient-to-br from-slate-800 to-slate-900">
-        <label class="text-emerald-500 text-xs font-bold uppercase tracking-wider mb-4">
+      <Card tone="turf" padding="md" class="flex flex-col items-center justify-center py-5 gap-3">
+        <span class="text-[10px] font-black uppercase tracking-widest text-ch-turf">
           Strokes
-        </label>
-        <div class="flex items-center space-x-4">
+        </span>
+        <div class="flex items-center gap-2">
           <button
+            type="button"
             onClick={() => props.setScore((s) => Math.max(1, s - 1))}
-            class="w-10 h-10 rounded-full bg-slate-700 text-white hover:bg-slate-600 flex items-center justify-center font-bold text-xl active:scale-95 transition-all"
+            class="ch-btn-3d w-9 h-9 rounded-xl bg-ch-raised border-[1.5px] border-ch-border border-b-[3px] text-ch-ink font-black text-lg flex items-center justify-center"
           >
-            -
+            −
           </button>
-          <span
-            class={`text-5xl font-black w-12 text-center ${getScoreColor(
-              props.par(),
-              props.score()
-            )}`}
-          >
-            {props.score()}
-          </span>
+          <ScoreGlyph score={props.score()} par={props.par()} size="lg" />
           <button
+            type="button"
             onClick={() => props.setScore((s) => s + 1)}
-            class="w-10 h-10 rounded-full bg-emerald-600 text-white hover:bg-emerald-500 flex items-center justify-center font-bold text-xl active:scale-95 shadow-lg shadow-emerald-900/50 transition-all"
+            class="ch-btn-3d w-9 h-9 rounded-xl bg-ch-turf border-[1.5px] border-ch-turf-deep border-b-[3px] text-ch-turf-ink font-black text-lg flex items-center justify-center"
           >
             +
           </button>
         </div>
-      </div>
+      </Card>
     </div>
   );
 };

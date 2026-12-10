@@ -9,7 +9,7 @@
  * Update → PUT  /rounds/:serverId  (always update the same server record)
  */
 
-import { db, type Round, type Hole } from '../db';
+import { db, type Round, type Hole, type Shot } from '../db';
 import { roundsApi, type ServerRound } from '../server';
 import { isOnline } from './utils';
 import type { LocalRound } from './types';
@@ -19,23 +19,49 @@ import type { LocalRound } from './types';
 async function roundWithHoles(r: Round): Promise<LocalRound> {
   if (!r.id) return r as LocalRound;
   const holes = await db.holes.where('roundId').equals(r.id).toArray();
-  return { ...r, holes } as LocalRound;
+  // Attach shots to each hole
+  const holesWithShots = await Promise.all(
+    holes.map(async (h) => {
+      if (!h.id) return h;
+      const shots = await db.shots.where('holeId').equals(h.id).sortBy('shotNumber');
+      return { ...h, shots };
+    }),
+  );
+  return { ...r, holes: holesWithShots } as LocalRound;
 }
 
 function buildServerPayload(round: LocalRound) {
-  const holes = (round.holes ?? []).map((h) => ({
-    hole_number: h.holeNumber,
-    par: h.par,
-    score: h.score,
-    putts: h.putts,
-    chips: h.chips ?? 0,
-    penalty_drops: h.penaltyDrops ?? 0,
-    fairway_status: h.fairwayStatus,
-    gir_status: h.girStatus,
-    fairway_bunker: h.fairwayBunker,
-    greenside_bunker: h.greensideBunker,
-    proximity_to_hole: h.proximityToHole,
-  }));
+  const holes = (round.holes ?? []).map((h) => {
+    const holePayload: Record<string, unknown> = {
+      hole_number: h.holeNumber,
+      par: h.par,
+      score: h.score,
+      putts: h.putts,
+      chips: h.chips ?? 0,
+      penalty_drops: h.penaltyDrops ?? 0,
+      fairway_status: h.fairwayStatus,
+      gir_status: h.girStatus,
+      fairway_bunker: h.fairwayBunker,
+      greenside_bunker: h.greensideBunker,
+      proximity_to_hole: h.proximityToHole,
+    };
+
+    // Include shots if present
+    if (h.shots && h.shots.length > 0) {
+      holePayload.shots = h.shots.map((s) => ({
+        shot_number: s.shotNumber,
+        club_definition_id: s.clubDefinitionId ?? null,
+        start_distance_yards: s.startDistanceYards,
+        start_lie: s.startLie,
+        end_distance_yards: s.endDistanceYards ?? null,
+        end_distance_feet: s.endDistanceFeet ?? null,
+        end_lie: s.endLie,
+        miss_direction: s.missDirection ?? null,
+      }));
+    }
+
+    return holePayload;
+  });
 
   return {
     course_id: round.courseId || null,
@@ -255,7 +281,7 @@ export const RoundsLocalStore = {
     try {
       const serverRounds: ServerRound[] = await roundsApi.getRounds();
 
-      await db.transaction('rw', [db.rounds, db.holes], async () => {
+      await db.transaction('rw', [db.rounds, db.holes, db.shots], async () => {
         for (const sr of serverRounds) {
           const existing = await db.rounds
             .where('serverId')
@@ -302,10 +328,35 @@ export const RoundsLocalStore = {
                   notSynced: false,
                 };
 
+                let holeLocalId: number;
                 if (existingHole) {
                   await db.holes.update(existingHole.id!, holeData);
+                  holeLocalId = existingHole.id!;
                 } else {
-                  await db.holes.add(holeData as Hole);
+                  holeLocalId = (await db.holes.add(holeData as Hole)) as number;
+                }
+
+                // Sync shots for this hole if the server returned them
+                if (h.shots && h.shots.length > 0) {
+                  await db.shots.where('holeId').equals(holeLocalId).delete();
+                  await db.shots.bulkAdd(
+                    h.shots.map(
+                      (s) =>
+                        ({
+                          holeId: holeLocalId,
+                          roundId: existing.id!,
+                          shotNumber: s.shot_number,
+                          clubDefinitionId: s.club_definition_id ?? undefined,
+                          startDistanceYards: s.start_distance_yards,
+                          startLie: s.start_lie,
+                          endDistanceYards: s.end_distance_yards ?? undefined,
+                          endDistanceFeet: s.end_distance_feet ?? undefined,
+                          endLie: s.end_lie,
+                          missDirection: s.miss_direction ?? undefined,
+                          notSynced: false,
+                        }) as Shot,
+                    ),
+                  );
                 }
               }
 
@@ -318,7 +369,13 @@ export const RoundsLocalStore = {
               const stale = localHoles
                 .filter((h) => !serverNums.has(h.holeNumber))
                 .map((h) => h.id!);
-              if (stale.length) await db.holes.bulkDelete(stale);
+              if (stale.length) {
+                // Also delete shots for stale holes
+                for (const hId of stale) {
+                  await db.shots.where('holeId').equals(hId).delete();
+                }
+                await db.holes.bulkDelete(stale);
+              }
             }
           } else {
             const rid = await db.rounds.add({
@@ -334,26 +391,44 @@ export const RoundsLocalStore = {
             } as Round);
 
             if (sr.holes?.length) {
-              await db.holes.bulkAdd(
-                sr.holes.map(
-                  (h) =>
-                    ({
-                      roundId: rid as number,
-                      holeNumber: h.hole_number,
-                      par: h.par,
-                      score: h.score,
-                      putts: h.putts,
-                      chips: 0,
-                      penaltyDrops: 0,
-                      fairwayStatus: h.fairway_status,
-                      girStatus: h.gir_status,
-                      fairwayBunker: h.fairway_bunker,
-                      greensideBunker: h.greenside_bunker,
-                      proximityToHole: h.proximity_to_hole,
-                      notSynced: false,
-                    }) as Hole,
-                ),
-              );
+              for (const h of sr.holes) {
+                const holeLocalId = (await db.holes.add({
+                  roundId: rid as number,
+                  holeNumber: h.hole_number,
+                  par: h.par,
+                  score: h.score,
+                  putts: h.putts,
+                  chips: 0,
+                  penaltyDrops: 0,
+                  fairwayStatus: h.fairway_status,
+                  girStatus: h.gir_status,
+                  fairwayBunker: h.fairway_bunker,
+                  greensideBunker: h.greenside_bunker,
+                  proximityToHole: h.proximity_to_hole,
+                  notSynced: false,
+                } as Hole)) as number;
+
+                if (h.shots && h.shots.length > 0) {
+                  await db.shots.bulkAdd(
+                    h.shots.map(
+                      (s) =>
+                        ({
+                          holeId: holeLocalId,
+                          roundId: rid as number,
+                          shotNumber: s.shot_number,
+                          clubDefinitionId: s.club_definition_id ?? undefined,
+                          startDistanceYards: s.start_distance_yards,
+                          startLie: s.start_lie,
+                          endDistanceYards: s.end_distance_yards ?? undefined,
+                          endDistanceFeet: s.end_distance_feet ?? undefined,
+                          endLie: s.end_lie,
+                          missDirection: s.miss_direction ?? undefined,
+                          notSynced: false,
+                        }) as Shot,
+                    ),
+                  );
+                }
+              }
             }
           }
         }

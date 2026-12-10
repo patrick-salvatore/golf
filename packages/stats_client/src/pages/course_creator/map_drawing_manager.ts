@@ -199,9 +199,31 @@ export class MapDrawingManager {
       cursor = 'move';
       tooltip = 'Selected • Edit vertices or press Delete';
     } else {
-      const type = props?.type || feature.geometry?.type;
+      const type = props?.user_type || props?.type || feature.geometry?.type;
+      const hType = props?.user_hazardType || props?.hazardType;
+      const label = props?.user_name || props?.name;
       if (type === 'trajectory') {
         tooltip = `Trajectory • ${props?.distance ?? 'Click to edit'}`;
+      } else if (type === 'fairway') {
+        tooltip = 'Fairway • Click to edit';
+      } else if (type === 'hazard' || hType) {
+        const hLabels: Record<string, string> = {
+          bunker:
+            props?.user_bunkerType === 'greenside'
+              ? 'Greenside Bunker'
+              : props?.user_bunkerType === 'fairway'
+                ? 'Fairway Bunker'
+                : 'Bunker',
+          water: 'Water / Yellow Penalty',
+          lateral_water: 'Red Lateral Penalty',
+          out_of_bounds: 'Out of Bounds',
+          trees: 'Trees / Trouble',
+        };
+        const title = label ? `${hLabels[hType] ?? 'Hazard'} (${label})` : (hLabels[hType] ?? 'Hazard');
+        tooltip = `${title} • Click to edit`;
+      } else if (type === 'layup') {
+        const isDz = (props?.user_kind || props?.kind) === 'drop_zone';
+        tooltip = `${isDz ? 'Drop Zone' : 'Layup Target'}${label ? ` (${label})` : ''} • Click to edit`;
       } else if (type === 'green' || feature.geometry?.type === 'Polygon') {
         tooltip = 'Green • Click to edit';
       } else if (type === 'slope' || feature.geometry?.type === 'Point') {
@@ -336,12 +358,10 @@ export class MapDrawingManager {
     const features = e.features;
     if (!features || features.length === 0) return;
 
-    // Save state for undo functionality
-    if (type === 'create' || type === 'update' || type === 'delete') {
-      this.saveDrawState().catch((error) => {
-        console.warn('Failed to save draw state:', error);
-      });
-    }
+    // NOTE: Undo snapshots are saved BEFORE each operation begins (when the
+    // draw tool is activated, when a feature is selected for editing, or
+    // before keyboard delete). Saving post-change here would push the wrong
+    // (already-changed) state and make undo a no-op.
 
     features.forEach((f: any) => {
       // Ensure ID
@@ -355,14 +375,12 @@ export class MapDrawingManager {
       if (type === 'create') {
         if (
           f.geometry.type === 'LineString' &&
-          (f.properties.type === 'trajectory' ||
-            this.getCurrentMode() === 'draw_line_string')
+          f.properties.type === 'trajectory'
         ) {
           // Calculate and display distance
           const distance = calculateTrajectoryDistance(f.geometry);
           f.properties.distance = formatYardage(distance);
           this.updateDrawingVertices();
-          f.properties.type = 'trajectory';
         } else if (f.geometry.type === 'Polygon' && !f.properties.type) {
           f.properties.type = 'green';
         } else if (
@@ -397,7 +415,6 @@ export class MapDrawingManager {
         type: 'geojson',
         data: { type: 'FeatureCollection', features: [] },
         promoteId: 'id',
-        generateId: true,
       });
 
       this.addLayerIfNeeded({
@@ -456,6 +473,12 @@ export class MapDrawingManager {
 
   private setupKeyboardHandlers(): void {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Ignore keyboard shortcuts when typing in form inputs
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+        if (e.key !== 'Escape') return;
+      }
+
       const isMeta = e.metaKey || e.ctrlKey;
 
       // Undo: Cmd+Z / Ctrl+Z
@@ -476,12 +499,15 @@ export class MapDrawingManager {
           }
         });
       }
-      // Delete/Backspace
+      // Delete/Backspace — save pre-delete snapshot, then remove
       else if (e.key === 'Delete' || e.key === 'Backspace') {
-        this.deleteSelected();
+        this.saveDrawState()
+          .then(() => this.deleteSelected())
+          .catch(() => this.deleteSelected());
       }
-      // Escape
+      // Escape — cancel any in-progress draw and exit the active tool
       else if (e.key === 'Escape') {
+        e.preventDefault();
         if (this.callbacks.onEscape) {
           this.callbacks.onEscape();
         }
@@ -494,11 +520,13 @@ export class MapDrawingManager {
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
+    // Use capture phase so our handler fires before MapboxDraw's internal
+    // keydown handlers (which may call stopPropagation on keys like Escape).
+    window.addEventListener('keydown', handleKeyDown, true);
 
     // Store cleanup function
     this.keyboardCleanup = () => {
-      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keydown', handleKeyDown, true);
     };
   }
 
@@ -516,12 +544,13 @@ export class MapDrawingManager {
 
       if (features && features.length > 0) {
         const feature = features[0];
-        if (feature.properties.id) {
-          const id = this.draw.add(feature)[0];
-          // Select the feature for editing
-          this.changeMode('direct_select', {
-            featureId: id,
-          });
+        // MapboxDraw writes the feature's own ID into properties.id on rendered layers.
+        // Use it directly — do NOT call draw.add() which would create a duplicate.
+        const featureId = feature.properties?.id as string | undefined;
+        if (featureId) {
+          // Ensure the feature is selected first, then enter vertex-edit mode.
+          this.changeMode('simple_select', { featureIds: [featureId] });
+          this.changeMode('direct_select', { featureId });
         }
       }
     }
@@ -665,7 +694,6 @@ export class MapDrawingManager {
     const currentMetadata = this.callbacks.getCurrentHoleMetadata?.() || {};
 
     try {
-      console.log(currentState, currentMetadata);
       await this.undoRedoStorage.pushUndo(currentState, currentMetadata);
     } catch (error) {
       console.warn('Failed to save undo state:', error);

@@ -8,6 +8,7 @@ import {
 } from 'solid-js';
 import { showConfirm } from '~/lib/dialog';
 import { getRoundStats, type SingleRoundStats } from '~/api/stats';
+import { Card as ClubhouseCard, ProgressBar, StatTile } from '~/components/ui';
 
 // ── Types ─────────────────────────────────────────────────────────────────
 
@@ -47,17 +48,13 @@ interface RoundSummaryProps {
 // ── Chart primitives (same visual language as dashboard.tsx) ──────────────
 
 function PctBar(props: { pct: number; color?: string; height?: number }) {
-  return (
-    <div
-      class="w-full bg-slate-700 rounded-full overflow-hidden"
-      style={{ height: `${props.height ?? 8}px` }}
-    >
-      <div
-        class={`h-full rounded-full transition-all duration-500 ${props.color ?? 'bg-emerald-500'}`}
-        style={{ width: `${Math.min(100, Math.max(0, props.pct))}%` }}
-      />
-    </div>
-  );
+  const tone = () => {
+    if (props.color?.includes('red')) return 'coral';
+    if (props.color?.includes('amber') || props.color?.includes('yellow')) return 'gold';
+    if (props.color?.includes('blue') || props.color?.includes('sky')) return 'sky';
+    return 'turf';
+  };
+  return <ProgressBar pct={props.pct} tone={tone()} height={props.height ?? 9} />;
 }
 
 function FairwayBar(props: {
@@ -66,19 +63,10 @@ function FairwayBar(props: {
   rightPct: number;
 }) {
   return (
-    <div class="h-5 w-full bg-slate-700 rounded-full flex overflow-hidden">
-      <div
-        class="bg-red-500/80 h-full transition-all"
-        style={{ width: `${props.leftPct}%` }}
-      />
-      <div
-        class="bg-emerald-500 h-full transition-all"
-        style={{ width: `${props.hitPct}%` }}
-      />
-      <div
-        class="bg-amber-500/80 h-full transition-all"
-        style={{ width: `${props.rightPct}%` }}
-      />
+    <div class="h-5 w-full bg-ch-inset border border-ch-border/70 rounded-full flex overflow-hidden">
+      <div class="bg-ch-coral/85 h-full transition-all" style={{ width: `${props.leftPct}%` }} />
+      <div class="bg-ch-turf h-full transition-all" style={{ width: `${props.hitPct}%` }} />
+      <div class="bg-ch-gold/85 h-full transition-all" style={{ width: `${props.rightPct}%` }} />
     </div>
   );
 }
@@ -124,38 +112,22 @@ function StatCard(props: {
   sub?: string;
   trend?: 'good' | 'bad' | 'neutral';
 }) {
-  const color = () =>
-    props.trend === 'good'
-      ? 'text-emerald-400'
-      : props.trend === 'bad'
-        ? 'text-red-400'
-        : 'text-white';
-  return (
-    <div class="bg-slate-700/60 p-4 rounded-xl border border-white/5">
-      <div class="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-1">
-        {props.title}
-      </div>
-      <div class={`text-2xl font-black ${color()}`}>{props.value}</div>
-      <Show when={props.sub}>
-        <div class="text-[11px] text-slate-500 mt-0.5">{props.sub}</div>
-      </Show>
-    </div>
-  );
+  const tone = () =>
+    props.trend === 'good' ? 'turf' : props.trend === 'bad' ? 'coral' : 'default';
+  return <StatTile label={props.title} value={props.value} subtext={props.sub} tone={tone()} />;
 }
 
 function Card(props: { children: any; class?: string }) {
   return (
-    <div
-      class={`bg-slate-700/60 rounded-xl border border-white/5 p-5 ${props.class ?? ''}`}
-    >
+    <ClubhouseCard padding="md" class={props.class}>
       {props.children}
-    </div>
+    </ClubhouseCard>
   );
 }
 
 function SectionHeader(props: { children: string }) {
   return (
-    <h2 class="text-sm font-bold text-white tracking-tight mb-3 uppercase">
+    <h2 class="text-xs font-black text-ch-gold tracking-widest mb-3 uppercase">
       {props.children}
     </h2>
   );
@@ -233,28 +205,70 @@ function StatsTab(props: { stats: SingleRoundStats }) {
       {/* Strokes Gained */}
       <section>
         <SectionHeader>Strokes Gained</SectionHeader>
-        <Card>
-          <div class="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-1">
-            SG: Putting
-          </div>
-          <Show
-            when={s.sg_putting !== null}
-            fallback={
-              <div class="text-slate-500 text-sm">
-                No proximity data recorded
+
+        {/* 2×2 SG card grid */}
+        <div class="grid grid-cols-2 gap-3 mb-3">
+          {([
+            { key: 'sg_ott', label: 'Off-the-Tee',  abbr: 'OTT' },
+            { key: 'sg_app', label: 'Approach',      abbr: 'APP' },
+            { key: 'sg_arg', label: 'Around Green',  abbr: 'ARG' },
+            { key: 'sg_putting', label: 'Putting',   abbr: 'P'   },
+          ] as const).map(({ key, label, abbr }) => {
+            const val = (s as any)[key] as number | null;
+            return (
+              <div class="bg-slate-700/60 p-3 rounded-xl border border-white/5">
+                <div class="text-[10px] text-slate-400 font-bold uppercase tracking-wider mb-1">
+                  SG: {abbr}
+                </div>
+                <Show
+                  when={val !== null}
+                  fallback={<div class="text-slate-500 text-lg font-black">—</div>}
+                >
+                  <div class={`text-xl font-black ${sgColor(val)}`}>
+                    {val! >= 0 ? '+' : ''}{val!.toFixed(2)}
+                  </div>
+                </Show>
+                <div class="text-[10px] text-slate-500 mt-0.5 truncate">{label}</div>
               </div>
-            }
-          >
-            <div class={`text-3xl font-black ${sgColor(s.sg_putting)}`}>
-              {s.sg_putting! >= 0 ? '+' : ''}
-              {s.sg_putting!.toFixed(2)}
-            </div>
-            <div class="text-[11px] text-slate-500 mt-0.5">
-              vs PGA Tour baseline
-            </div>
-          </Show>
-        </Card>
+            );
+          })}
+        </div>
+
+        <div class="text-[10px] text-slate-600 pb-1">
+          vs PGA Tour baseline (Broadie). Enter shots each hole to unlock OTT, APP, ARG.
+        </div>
       </section>
+
+      {/* Club Usage */}
+      <Show when={(s as any).club_stats?.length > 0}>
+        <section>
+          <SectionHeader>Club Usage</SectionHeader>
+          <Card>
+            <div class="space-y-2">
+              <For each={((s as any).club_stats as Array<{club_definition_id: number; usage_count: number}>).slice(0, 8)}>
+                {(club, i) => {
+                  const maxCount = ((s as any).club_stats as any[])[0]?.usage_count ?? 1;
+                  const pct = (club.usage_count / maxCount) * 100;
+                  return (
+                    <div class="flex items-center gap-3">
+                      <div class="text-[11px] text-slate-500 w-5 text-right shrink-0">
+                        {i() + 1}
+                      </div>
+                      <div class="flex-1">
+                        <div class="flex justify-between mb-0.5">
+                          <span class="text-xs text-white">Club #{club.club_definition_id}</span>
+                          <span class="text-xs text-slate-400">{club.usage_count} shots</span>
+                        </div>
+                        <PctBar pct={pct} color="bg-violet-500" height={5} />
+                      </div>
+                    </div>
+                  );
+                }}
+              </For>
+            </div>
+          </Card>
+        </section>
+      </Show>
 
       {/* Off the Tee */}
       <Show when={s.fairway_total > 0}>

@@ -3,6 +3,15 @@ import { A, useNavigate } from '@solidjs/router';
 import { useAppContext } from '~/context/app_provider';
 import { Trash2 } from '~/components/ui/icons';
 import { showConfirm } from '~/lib/dialog';
+import {
+  Badge,
+  Card,
+  EmptyState,
+  HeroTile,
+  PageHeader,
+  PageShell,
+  SectionHeader,
+} from '~/components/ui';
 
 function formatDate(dateStr: string): string {
   try {
@@ -35,205 +44,151 @@ export default function Home() {
   };
 
   return (
-    <div class="max-w-lg mx-auto pb-10 pt-8 px-4">
-      {/* Header */}
-      <header class="mb-10 text-center">
-        <h1 class="text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-300 tracking-tight mb-2">
-          Golf Stats
-        </h1>
-        <p class="text-slate-400 font-medium">Track your game, hole by hole.</p>
-      </header>
+    <PageShell>
+      <PageHeader
+        centered
+        eyebrow="📊 Performance Tracker"
+        eyebrowTone="turf"
+        title="Golf Stats"
+        subtitle="Track every hole, Strokes Gained, and watch your handicap drop."
+      />
 
-      {/* Main Action */}
-      <div class="grid gap-4 mb-12">
+      {/* Primary Action Tiles */}
+      <div class="space-y-3">
         <Show
           when={activeRound()}
           fallback={
-            <A
-              href="/track"
-              class="group relative block w-full overflow-hidden rounded-3xl p-[2px] col-span-2"
-            >
-              <div class="absolute inset-0 bg-gradient-to-r from-emerald-500 to-teal-500 opacity-70 group-hover:opacity-100 transition-opacity blur-lg"></div>
-              <div class="relative bg-slate-900 rounded-[22px] p-5 flex items-center justify-between border border-white/10 group-hover:bg-slate-800 transition-colors h-full">
-                <div class="text-left">
-                  <span class="block text-2xl font-bold text-white">
-                    New Round
-                  </span>
-                  <span class="text-emerald-400 text-sm font-medium">
-                    Tap to start tracking
-                  </span>
-                </div>
-                <div class="h-12 w-12 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-400 group-hover:bg-emerald-500 group-hover:text-white transition-all">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    class="h-6 w-6"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M12 4v16m8-8H4"
-                    />
-                  </svg>
-                </div>
-              </div>
-            </A>
+            <HeroTile
+              href="/stats/track"
+              tone="turf"
+              eyebrow="Tee Off"
+              title="New Round"
+              subtitle="Start logging scores, putts, fairways & Strokes Gained"
+              icon="+"
+            />
           }
         >
-          {/* Resume Round Card */}
-          <A
-            href={`/track/${activeRound()!.id}?mode=playing`}
-            class="group relative block w-full overflow-hidden rounded-3xl p-[2px] col-span-2"
-          >
-            <div class="absolute inset-0 bg-gradient-to-r from-amber-500 to-orange-500 opacity-70 group-hover:opacity-100 transition-opacity blur-lg animate-pulse"></div>
-            <div class="relative bg-slate-900 rounded-[22px] p-5 flex items-center justify-between border border-white/10 group-hover:bg-slate-800 transition-colors h-full">
-              <div class="text-left flex-1">
-                <div class="flex items-center gap-2 mb-1">
-                  <span class="inline-block w-2 h-2 rounded-full bg-amber-500 animate-ping" />
-                  <span class="text-amber-500 text-xs font-bold uppercase tracking-wider">
-                    In Progress
+          {(ar) => (
+            <HeroTile
+              href={`/stats/track/${ar().id}?mode=playing`}
+              tone="gold"
+              pulse
+              eyebrow="In Progress"
+              title={ar().courseName}
+              subtitle="Tap to resume tracking your round"
+              rightSlot={
+                <div class="flex items-center gap-2">
+                  <span class="px-3 py-1.5 rounded-xl bg-ch-gold text-ch-gold-ink font-display font-extrabold text-xs border border-ch-gold-deep border-b-[3px]">
+                    Resume →
                   </span>
-                </div>
-                <span class="block text-xl font-bold text-white truncate max-w-[200px]">
-                  {activeRound()!.courseName}
-                </span>
-                <span class="text-slate-400 text-sm font-medium">
-                  Tap to resume
-                </span>
-              </div>
-
-              <div class="flex items-end gap-2">
-                <div class="h-10 w-10 rounded-full bg-amber-500/20 flex items-center justify-center text-amber-400 group-hover:bg-amber-500 group-hover:text-white transition-all">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    class="h-5 w-5"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
+                  <button
+                    type="button"
+                    onClick={(e) => handleEndRound(e, ar().id!)}
+                    class="w-9 h-9 rounded-xl bg-ch-coral/20 hover:bg-ch-coral text-ch-coral hover:text-ch-coral-ink border border-ch-coral/40 flex items-center justify-center transition-colors"
+                    title="End Round"
                   >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"
-                    />
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                    />
-                  </svg>
+                    <Trash2 class="w-4 h-4" />
+                  </button>
                 </div>
-
-                <button
-                  onClick={(e) => handleEndRound(e, activeRound()!.id!)}
-                  class="h-10 w-10 rounded-full bg-red-500/20 flex items-center justify-center text-amber-400 group-hover:bg-red-400 group-hover:text-white transition-all"
-                >
-                  <Trash2 />
-                </button>
-              </div>
-            </div>
-          </A>
+              }
+            />
+          )}
         </Show>
 
-        <A
-          href="/stats"
-          class="group relative block w-full overflow-hidden rounded-3xl p-[2px] col-span-2"
-        >
-          <div class="absolute inset-0 bg-gradient-to-r from-blue-500 to-indigo-500 opacity-70 group-hover:opacity-100 transition-opacity blur-lg"></div>
-          <div class="relative bg-slate-900 rounded-[22px] p-5 flex items-center justify-between border border-white/10 group-hover:bg-slate-800 transition-colors h-full">
-            <div class="text-left">
-              <div class="flex space-x-1 items-center justify-center mb-2">
-                <div class="h-8 w-8 rounded-full bg-blue-500/20 flex items-center justify-center text-blue-400 group-hover:bg-blue-500 group-hover:text-white transition-all">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    class="h-4 w-4"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      stroke-width="2"
-                      d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
-                    />
-                  </svg>
-                </div>
-                <span class="text-lg font-bold text-white">Analytics</span>
+        <HeroTile
+          href="/stats/analytics"
+          tone="sky"
+          eyebrow="Trends & Strokes Gained"
+          title="Analytics Dashboard"
+          subtitle="Deep dive into scoring averages, GIR, putting & round comparisons"
+          icon="📈"
+        />
+
+        <div class="grid grid-cols-2 gap-3">
+          <A href="/stats/bag" class="block">
+            <Card tone="turf" padding="sm" interactive class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-ch-turf/15 border border-ch-turf/30 flex items-center justify-center text-xl">
+                🏌️
               </div>
-              <span class="text-blue-400 text-xs font-medium">
-                View your trends
-              </span>
-            </div>
-          </div>
-        </A>
+              <div>
+                <div class="font-display font-extrabold text-sm text-ch-ink">My Bag</div>
+                <div class="text-[11px] text-ch-muted">Edit clubs</div>
+              </div>
+            </Card>
+          </A>
+
+          <A href="/bets" class="block">
+            <Card tone="gold" padding="sm" interactive class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-ch-gold/15 border border-ch-gold/30 flex items-center justify-center text-xl">
+                🎲
+              </div>
+              <div>
+                <div class="font-display font-extrabold text-sm text-ch-ink">Money Games</div>
+                <div class="text-[11px] text-ch-muted">Link &amp; bet</div>
+              </div>
+            </Card>
+          </A>
+        </div>
       </div>
 
-      {/* Recent Activity */}
-      <div class="flex justify-between items-end mb-6">
-        <h2 class="text-xl font-bold text-white">Recent Rounds</h2>
-        <A
-          href="/history"
-          class="text-emerald-400 hover:text-emerald-300 text-sm font-semibold transition-colors"
-        >
-          View All
-        </A>
-      </div>
+      {/* Recent Rounds */}
+      <section class="space-y-3">
+        <SectionHeader
+          title="Recent Rounds"
+          tone="turf"
+          rightSlot={
+            <A href="/stats/history" class="text-xs font-bold text-ch-turf hover:underline">
+              View All →
+            </A>
+          }
+        />
 
-      <div class="space-y-4">
         <Show
-          when={pastRounds()}
-          fallback={<div class="animate-pulse space-y-4"></div>}
+          when={pastRounds().length > 0}
+          fallback={
+            <EmptyState
+              emoji="⛳"
+              title="No rounds played yet"
+              subtitle="Tee it up and track your first round to unlock analytics and Strokes Gained."
+            />
+          }
         >
-          <For each={pastRounds().slice(0, 5)}>
-            {(round) => (
-              <div
-                class="card group hover:border-emerald-500/30 transition-colors cursor-pointer"
-                onClick={() => navigate(`/track/${round.id}`)}
-              >
-                <div class="flex justify-between items-start">
-                  <div>
-                    <h3 class="font-bold text-lg text-white group-hover:text-emerald-400 transition-colors">
+          <div class="space-y-2.5">
+            <For each={pastRounds().slice(0, 5)}>
+              {(round) => (
+                <Card
+                  interactive
+                  padding="md"
+                  onClick={() => navigate(`/stats/track/${round.id}`)}
+                  class="flex items-center justify-between gap-3"
+                >
+                  <div class="min-w-0">
+                    <h3 class="font-display font-extrabold text-base text-ch-ink truncate">
                       {round.courseName}
                     </h3>
-                    <div class="flex items-center space-x-2 mt-1">
-                      <span class="text-xs font-medium text-slate-400 bg-slate-800 px-2 py-0.5 rounded-full">
+                    <div class="flex items-center gap-2 mt-1">
+                      <Badge tone="muted" size="xs">
                         {formatDate(round.date)}
-                      </span>
-                      {round.notSynced && (
-                        <span class="text-[10px] font-bold text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-full flex items-center gap-1">
-                          Unsynced
-                        </span>
-                      )}
+                      </Badge>
+                      <Show when={round.notSynced}>
+                        <Badge tone="gold" size="xs">Unsynced</Badge>
+                      </Show>
                     </div>
                   </div>
-                  <div class="flex items-center gap-3">
-                    <div class="flex flex-col items-end">
-                      <span class="text-3xl font-black text-white leading-none">
-                        {round.totalScore}
-                      </span>
-                      <span class="text-[10px] text-slate-500 font-bold uppercase tracking-wider mt-1">
-                        Score
-                      </span>
+                  <div class="text-right shrink-0">
+                    <div class="font-score text-3xl font-extrabold text-ch-ink leading-none">
+                      {round.totalScore}
+                    </div>
+                    <div class="text-[10px] font-black uppercase tracking-wider text-ch-muted mt-1">
+                      Score
                     </div>
                   </div>
-                </div>
-              </div>
-            )}
-          </For>
-        </Show>
-        <Show when={pastRounds()?.length === 0}>
-          <div class="text-center py-10 rounded-2xl bg-slate-900/50 border border-dashed border-slate-700">
-            <p class="text-slate-500 mb-2">No rounds played yet.</p>
-            <p class="text-sm text-slate-600">Get out there and swing!</p>
+                </Card>
+              )}
+            </For>
           </div>
         </Show>
-      </div>
-    </div>
+      </section>
+    </PageShell>
   );
 }

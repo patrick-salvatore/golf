@@ -2,144 +2,322 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
+/* ═══════════════════════════════════════════════════════════════════════════
+   CLUBHOUSE DESIGN SYSTEM — "AUGUSTA ARCADE" (Dark) + "SUNLIT SCORECARD" (Light)
+   "Duolingo meets The Masters" — Deep Fairway Pine, Trophy Gold, Fairway Mint,
+   Flagstick Coral, Azalea Pink & tactile pressable 3D game controls.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root,
+[data-theme='dark'] {
   color-scheme: dark;
-  
-  /* Golf theme colors */
-  --background: 222.2 84% 4.9%;
-  --foreground: 210 40% 98%;
-  --card: 222.2 84% 8%;
-  --card-foreground: 210 40% 98%;
-  --popover: 222.2 84% 8%;
-  --popover-foreground: 210 40% 98%;
-  --primary: 160 84% 39%;
-  --primary-foreground: 222.2 84% 4.9%;
-  --primary-background: 160 84% 39% / 0.1;
-  --secondary: 217.2 32.6% 17.5%;
-  --secondary-foreground: 210 40% 98%;
-  --muted: 217.2 32.6% 17.5%;
-  --muted-foreground: 215 20.2% 65.1%;
-  --accent: 160 84% 39%;
-  --accent-foreground: 222.2 84% 4.9%;
-  --destructive: 0 84.2% 60.2%;
-  --destructive-foreground: 210 40% 98%;
-  --destructive-background: 0 84.2% 60.2% / 0.1;
-  --success: 142 71% 45%;
-  --success-foreground: 210 40% 98%;
-  --border: 217.2 32.6% 17.5%;
-  --border-primary: 160 84% 39% / 0.2;
-  --input: 217.2 32.6% 17.5%;
-  --ring: 160 84% 39%;
-  --chart-1: 220 70% 50%;
-  --chart-2: 160 60% 45%;
-  --chart-3: 30 80% 55%;
-  --chart-4: 280 65% 60%;
-  --chart-5: 340 75% 55%;
-  --subtitle: 215 20.2% 65.1%;
-  --subtext: 215 16.3% 46.9%;
-  --sidebar-background: 222.2 84% 4.9%;
-  --sidebar-foreground: 210 40% 98%;
-  --sidebar-primary: 160 84% 39%;
-  --sidebar-primary-foreground: 222.2 84% 4.9%;
-  --sidebar-accent: 217.2 32.6% 17.5%;
-  --sidebar-accent-foreground: 210 40% 98%;
-  --sidebar-border: 217.2 32.6% 17.5%;
-  --sidebar-ring: 160 84% 39%;
-  --radius: 0.5rem;
+
+  /* Clubhouse Semantic Surfaces (RGB triplets for Tailwind alpha support) */
+  --ch-canvas: 8 20 14;           /* #08140E Night Pine */
+  --ch-surface: 16 36 26;         /* #10241A Fairway Card */
+  --ch-surface-raised: 23 52 37;  /* #173425 Elevated Turf */
+  --ch-surface-inset: 11 27 19;   /* #0B1B13 Tee Box Inset */
+  --ch-border: 36 75 55;          /* #244B37 Rough Hairline */
+  --ch-border-strong: 51 102 76;  /* #33664C Active Rough */
+
+  /* Clubhouse Ink */
+  --ch-ink: 247 243 230;          /* #F7F3E6 Bunker Cream */
+  --ch-ink-muted: 154 184 166;    /* #9AB8A6 Mist Pine */
+  --ch-ink-subtle: 104 136 117;   /* #688875 Subtle Pine */
+
+  /* Game Accents + 3D Bottom-Lip Bevels */
+  --ch-gold: 245 196 67;          /* #F5C443 Trophy Gold */
+  --ch-gold-deep: 184 134 18;     /* #B88612 Gold Bevel */
+  --ch-gold-ink: 20 15 4;
+
+  --ch-turf: 46 201 126;          /* #2EC97E Fairway Mint */
+  --ch-turf-deep: 22 138 82;      /* #168A52 Turf Bevel */
+  --ch-turf-ink: 6 26 16;
+
+  --ch-coral: 255 107 87;         /* #FF6B57 Flagstick Coral */
+  --ch-coral-deep: 193 60 43;     /* #C13C2B Coral Bevel */
+  --ch-coral-ink: 255 250 248;
+
+  --ch-azalea: 244 114 182;       /* #F472B6 Azalea Side-Bet Pink */
+  --ch-azalea-deep: 190 59 130;   /* #BE3B82 Azalea Bevel */
+  --ch-azalea-ink: 255 247 252;
+
+  --ch-sky: 76 195 255;           /* #4CC3FF Clubhouse Sky */
+  --ch-sky-deep: 28 133 186;      /* #1C85BA Sky Bevel */
+  --ch-sky-ink: 6 24 36;
+
+  --ch-violet: 167 139 250;       /* #A78BFA Twilight Violet */
+  --ch-violet-deep: 109 78 209;
+  --ch-violet-ink: 250 247 255;
+
+  /* Legacy HSL variables mapped seamlessly to Augusta Arcade */
+  --background: 150 43% 5.5%;
+  --foreground: 46 52% 93.5%;
+  --card: 150 38% 10.2%;
+  --card-foreground: 46 52% 93.5%;
+  --popover: 150 38% 10.2%;
+  --popover-foreground: 46 52% 93.5%;
+  --primary: 151 63% 48%;
+  --primary-foreground: 150 60% 6%;
+  --primary-background: 151 63% 48% / 0.14;
+  --secondary: 150 38% 14.5%;
+  --secondary-foreground: 46 52% 93.5%;
+  --muted: 150 38% 14.5%;
+  --muted-foreground: 144 16% 66%;
+  --accent: 43 90% 61%;
+  --accent-foreground: 40 60% 8%;
+  --destructive: 7 100% 67%;
+  --destructive-foreground: 0 0% 100%;
+  --destructive-background: 7 100% 67% / 0.14;
+  --success: 151 63% 48%;
+  --success-foreground: 150 60% 6%;
+  --border: 149 35% 22%;
+  --border-primary: 151 63% 48% / 0.25;
+  --input: 149 35% 22%;
+  --ring: 43 90% 61%;
+  --chart-1: 43 90% 61%;
+  --chart-2: 151 63% 48%;
+  --chart-3: 199 95% 65%;
+  --chart-4: 330 86% 70%;
+  --chart-5: 7 100% 67%;
+  --subtitle: 144 16% 66%;
+  --subtext: 144 14% 48%;
+  --sidebar-background: 150 43% 5.5%;
+  --sidebar-foreground: 46 52% 93.5%;
+  --sidebar-primary: 151 63% 48%;
+  --sidebar-primary-foreground: 150 60% 6%;
+  --sidebar-accent: 150 38% 14.5%;
+  --sidebar-accent-foreground: 46 52% 93.5%;
+  --sidebar-border: 149 35% 22%;
+  --sidebar-ring: 43 90% 61%;
+  --radius: 0.75rem;
+
+  --ch-bg-glow-1: rgba(46, 201, 126, 0.12);
+  --ch-bg-glow-2: rgba(245, 196, 67, 0.08);
+  --ch-shadow-card: 0 10px 28px -8px rgba(0, 0, 0, 0.45);
+}
+
+/* ── SUNLIT SCORECARD (Crisp High-Contrast Light Mode) ────────────────────── */
+[data-theme='light'] {
+  color-scheme: light;
+
+  --ch-canvas: 245 247 245;       /* #F5F7F5 Crisp Soft Club Canvas */
+  --ch-surface: 255 255 255;      /* #FFFFFF Pure Card */
+  --ch-surface-raised: 239 244 240; /* #EFF4F0 Soft Mint Tint */
+  --ch-surface-inset: 246 249 246;  /* #F6F9F6 Subtle Inset */
+  --ch-border: 226 232 228;       /* #E2E8E4 Hairline Rule */
+  --ch-border-strong: 36 161 89;  /* #24A159 Crisp Green Focus */
+
+  --ch-ink: 18 28 22;             /* #121C16 Deep Pine Black */
+  --ch-ink-muted: 102 118 109;    /* #66766D Slate Sage */
+  --ch-ink-subtle: 145 158 150;   /* #919E96 Soft Sage */
+
+  --ch-gold: 234 170 28;          /* #EAAA1C Rich Gold */
+  --ch-gold-deep: 181 124 10;     /* #B57C0A Gold Bevel */
+  --ch-gold-ink: 26 18 2;
+
+  --ch-turf: 36 168 91;           /* #24A85B Vibrant Club Green */
+  --ch-turf-deep: 22 128 66;      /* #168042 Green Bevel */
+  --ch-turf-ink: 255 255 255;
+
+  --ch-coral: 220 68 55;          /* #DC4437 Flagstick Red */
+  --ch-coral-deep: 168 42 32;     /* #A82A20 Coral Bevel */
+  --ch-coral-ink: 255 255 255;
+
+  --ch-azalea: 219 39 119;        /* #DB2777 Azalea Magenta */
+  --ch-azalea-deep: 157 23 77;
+  --ch-azalea-ink: 255 253 247;
+
+  --ch-sky: 14 132 199;           /* #0E84C7 Water Hazard Blue */
+  --ch-sky-deep: 9 94 145;
+  --ch-sky-ink: 255 253 247;
+
+  --ch-violet: 124 58 237;
+  --ch-violet-deep: 91 33 182;
+  --ch-violet-ink: 255 253 247;
+
+  --background: 43 47% 92%;
+  --foreground: 148 50% 11%;
+  --card: 45 100% 98.5%;
+  --card-foreground: 148 50% 11%;
+  --popover: 45 100% 98.5%;
+  --popover-foreground: 148 50% 11%;
+  --primary: 150 71% 29%;
+  --primary-foreground: 45 100% 98.5%;
+  --primary-background: 150 71% 29% / 0.12;
+  --secondary: 42 42% 87%;
+  --secondary-foreground: 148 50% 11%;
+  --muted: 42 42% 87%;
+  --muted-foreground: 147 18% 34%;
+  --accent: 43 84% 51%;
+  --accent-foreground: 40 80% 7%;
+  --destructive: 6 73% 54%;
+  --destructive-foreground: 0 0% 100%;
+  --destructive-background: 6 73% 54% / 0.12;
+  --success: 150 71% 29%;
+  --success-foreground: 45 100% 98.5%;
+  --border: 42 32% 76%;
+  --border-primary: 150 71% 29% / 0.25;
+  --input: 42 32% 76%;
+  --ring: 150 71% 29%;
+  --subtitle: 147 18% 34%;
+  --subtext: 145 14% 48%;
+
+  --ch-bg-glow-1: rgba(21, 128, 74, 0.08);
+  --ch-bg-glow-2: rgba(235, 173, 24, 0.10);
+  --ch-shadow-card: 0 6px 20px -6px rgba(14, 42, 27, 0.12);
 }
 
 html {
-  /* Prevent pull-to-refresh and bounce effects */
   overscroll-behavior: none;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
 }
 
 body {
-  background-color: hsl(var(--background));
-  color: hsl(var(--foreground));
+  background-color: rgb(var(--ch-canvas));
+  color: rgb(var(--ch-ink));
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  /* subtle gradient background */
-  background-image: radial-gradient(circle at top right, rgba(16, 185, 129, 0.1), transparent 40%);
+  background-image:
+    radial-gradient(circle at 90% 0%, var(--ch-bg-glow-1), transparent 42%),
+    radial-gradient(circle at 10% 18%, var(--ch-bg-glow-2), transparent 36%);
+  background-attachment: fixed;
   min-height: 100vh;
-  
-  /* App-like behavior settings */
-  touch-action: manipulation; /* Disables double-tap zoom delay */
-  -webkit-tap-highlight-color: transparent; /* Removes tap highlight color */
-  -webkit-user-select: none; /* Safari text selection disable */
-  user-select: none; /* Standard text selection disable */
+  transition: background-color 0.2s ease, color 0.2s ease;
+
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
   overscroll-behavior: none;
 }
 
-/* Allow text selection in inputs and textareas */
-input, textarea, [contenteditable] {
+input,
+textarea,
+select,
+[contenteditable] {
   -webkit-user-select: text;
   user-select: text;
 }
 
-/* Custom Utilities */
+/* ── Shared Clubhouse Component Primitives ────────────────────────────────── */
+
+.font-display {
+  font-family: 'Bricolage Grotesque', 'Inter', system-ui, sans-serif;
+}
+
+.font-score {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
 .glass {
-  background-color: hsl(var(--card) / 0.8);
-  backdrop-filter: blur(12px);
-  border: 1px solid rgb(255 255 255 / 0.1);
+  background-color: rgb(var(--ch-surface) / 0.88);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgb(var(--ch-border) / 0.8);
+}
+
+.card {
+  background-color: rgb(var(--ch-surface));
+  color: rgb(var(--ch-ink));
+  border-radius: 1.25rem;
+  padding: 1.125rem;
+  border: 1.5px solid rgb(var(--ch-border));
+  box-shadow: var(--ch-shadow-card);
 }
 
 .btn-primary {
-  background: linear-gradient(to right, rgb(5 150 105), rgb(16 185 129));
-  color: white;
-  font-weight: 700;
-  padding: 0.75rem 1.5rem;
-  border-radius: 0.75rem;
-  box-shadow: 0 10px 15px -3px rgb(6 78 59 / 0.5);
-  transition: all 0.2s;
+  background-color: rgb(var(--ch-turf));
+  color: rgb(var(--ch-turf-ink));
+  font-family: 'Bricolage Grotesque', 'Inter', sans-serif;
+  font-weight: 800;
+  padding: 0.75rem 1.4rem;
+  border-radius: 0.9rem;
+  border: 1.5px solid rgb(var(--ch-turf-deep));
+  border-bottom-width: 4px;
+  transition: transform 0.1s ease, border-bottom-width 0.1s ease, filter 0.15s ease;
 }
 
-.btn-primary:hover {
-  box-shadow: 0 10px 15px -3px rgb(6 78 59 / 0.7);
-  transform: scale(1.02);
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
 }
 
-.btn-primary:active {
-  transform: scale(0.98);
+.btn-primary:active:not(:disabled) {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
 }
 
 .btn-secondary {
-  background-color: hsl(var(--card));
-  color: hsl(var(--foreground));
-  font-weight: 600;
-  padding: 0.75rem 1.5rem;
-  border-radius: 0.75rem;
-  border: 1px solid rgb(255 255 255 / 0.1);
-  transition: colors 0.2s;
+  background-color: rgb(var(--ch-surface-raised));
+  color: rgb(var(--ch-ink));
+  font-weight: 700;
+  padding: 0.75rem 1.25rem;
+  border-radius: 0.9rem;
+  border: 1.5px solid rgb(var(--ch-border));
+  border-bottom-width: 3px;
+  transition: transform 0.1s ease, background-color 0.15s ease;
 }
 
-.btn-secondary:hover {
-  background-color: rgb(51 65 85);
+.btn-secondary:hover:not(:disabled) {
+  border-color: rgb(var(--ch-border-strong));
+}
+
+.btn-secondary:active:not(:disabled) {
+  transform: translateY(1px);
+  border-bottom-width: 2px;
 }
 
 .input-field {
   width: 100%;
-  background-color: rgb(15 23 42 / 0.5);
-  border: 1px solid rgb(51 65 85);
-  border-radius: 0.75rem;
-  padding: 0.75rem 1rem;
-  color: white;
-  transition: all 0.2s;
+  background-color: rgb(var(--ch-surface-inset));
+  border: 1.5px solid rgb(var(--ch-border));
+  border-radius: 0.85rem;
+  padding: 0.65rem 0.9rem;
+  color: rgb(var(--ch-ink));
+  font-weight: 500;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .input-field::placeholder {
-  color: rgb(100 116 139);
+  color: rgb(var(--ch-ink-subtle));
 }
 
 .input-field:focus {
   outline: none;
-  box-shadow: 0 0 0 2px rgb(16 185 129 / 0.5);
-  border-color: rgb(16 185 129);
+  border-color: rgb(var(--ch-gold));
+  box-shadow: 0 0 0 3px rgb(var(--ch-gold) / 0.22);
 }
 
-.card {
-  background-color: hsl(var(--card));
-  border-radius: 1rem;
-  padding: 1.25rem;
-  box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
-  border: 1px solid rgb(255 255 255 / 0.05);
+/* Tactile 3D Arcade Button Helper */
+.ch-btn-3d {
+  transition: transform 0.08s ease, filter 0.15s ease, border-color 0.15s ease;
+}
+
+.ch-btn-3d:active:not(:disabled) {
+  transform: translateY(2px);
+}
+
+/* Subtle Game Animations */
+@keyframes ch-pop {
+  0% { transform: scale(0.92); opacity: 0; }
+  70% { transform: scale(1.03); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.animate-ch-pop {
+  animation: ch-pop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes gps-pulse {
+  0% { transform: scale(1); opacity: 0.7; }
+  100% { transform: scale(2.8); opacity: 0; }
+}
+
+/* Hide scrollbars on horizontal chip rails */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

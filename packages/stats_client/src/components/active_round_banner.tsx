@@ -1,41 +1,27 @@
 import { Show } from 'solid-js';
-import { A, useLocation } from '@solidjs/router';
+import { useLocation } from '@solidjs/router';
 import { useAppContext } from '~/context/app_provider';
+import { ButtonLink, Card, LivePill } from '~/components/ui';
 
 export default function ActiveRoundBanner() {
   const { activeRound } = useAppContext();
   const location = useLocation();
 
   return (
-    <Show when={activeRound() && location.pathname === '/'}>
-      <div class="fixed top-4 left-4 right-4 z-50 animate-fade-in-up">
-        <div class="max-w-md mx-auto glass rounded-2xl p-4 shadow-2xl border-l-4 border-emerald-500">
-          <div class="flex justify-between items-center mb-2">
-            <h3 class="font-bold text-xs uppercase tracking-widest text-emerald-400">
-              Active Round
-            </h3>
-            <span class="flex h-2 w-2 relative">
-              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-              <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-            </span>
-          </div>
-          <div class="space-y-2">
-            <div class="flex justify-between items-center">
-              <div>
-                <span class="block font-bold text-white text-lg leading-tight">
-                  {activeRound()!.courseName}
-                </span>
-                <span class="text-slate-400 text-xs">{activeRound()!.date}</span>
-              </div>
-              <A
-                href={`/track/${activeRound()!.id}?mode=playing`}
-                class="bg-emerald-500 hover:bg-emerald-400 text-white text-sm font-bold px-4 py-2 rounded-lg transition-colors shadow-lg shadow-emerald-900/20"
-              >
-                Resume
-              </A>
+    <Show when={activeRound() && location.pathname === '/stats'}>
+      <div class="fixed top-16 left-4 right-4 z-40 animate-ch-pop">
+        <Card tone="turf" padding="md" class="max-w-md mx-auto flex items-center justify-between gap-3 shadow-2xl">
+          <div class="min-w-0">
+            <LivePill label="Active Round" tone="turf" />
+            <div class="font-display font-extrabold text-ch-ink text-base truncate mt-1">
+              {activeRound()!.courseName}
             </div>
+            <div class="text-ch-muted text-xs">{activeRound()!.date}</div>
           </div>
-        </div>
+          <ButtonLink href={`/stats/track/${activeRound()!.id}?mode=playing`} variant="turf" size="sm">
+            Resume →
+          </ButtonLink>
+        </Card>
       </div>
     </Show>
   );

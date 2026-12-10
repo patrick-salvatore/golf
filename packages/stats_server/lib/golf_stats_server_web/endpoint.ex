@@ -11,9 +11,10 @@ defmodule GolfStatsServerWeb.Endpoint do
     same_site: "Lax"
   ]
 
-  # socket "/live", Phoenix.LiveView.Socket,
-  #   websocket: [connect_info: [session: @session_options]],
-  #   longpoll: [connect_info: [session: @session_options]]
+  socket("/socket", GolfStatsServerWeb.UserSocket,
+    websocket: true,
+    longpoll: false
+  )
 
   # Serve at "/" the static files from "priv/static" directory.
   #
@@ -24,6 +25,15 @@ defmodule GolfStatsServerWeb.Endpoint do
     from: :golf_stats_server,
     gzip: false,
     only: GolfStatsServerWeb.static_paths()
+  )
+
+  # Serve published course holes JSON files publicly at /courses/{uuid}/holes.json.
+  # Draft files live in priv/data/courses/drafts/ and are NOT served here —
+  # they are only accessible through the authenticated API endpoint.
+  plug(Plug.Static,
+    at: "/courses",
+    from: {:golf_stats_server, "priv/data/courses/published"},
+    gzip: false
   )
 
   # Code reloading can be explicitly enabled under the

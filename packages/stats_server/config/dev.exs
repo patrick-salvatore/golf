@@ -3,7 +3,14 @@ import Config
 # Configure your database
 config :golf_stats_server, GolfStatsServer.Repo,
   database: Path.expand("../golf_stats_server_dev.db", __DIR__),
-  pool_size: 5,
+  # SQLite is single-writer — a pool > 1 causes "database is locked" errors
+  # when the dev server is running alongside mix tasks (migrations, seeds, etc.).
+  pool_size: 1,
+  # Wait up to 5 s for a write lock before raising, instead of failing immediately.
+  busy_timeout: 5_000,
+  # WAL mode: concurrent readers don't block the writer, and the writer doesn't
+  # block readers. Dramatically reduces locking in development.
+  journal_mode: :wal,
   stacktrace: true,
   show_sensitive_data_on_connection_error: true
 

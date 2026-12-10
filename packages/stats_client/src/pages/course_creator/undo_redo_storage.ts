@@ -1,4 +1,5 @@
-import { db, type UndoRedoStackItem } from '~/lib/db';
+import { courseDb } from '~/lib/course_db';
+import type { UndoRedoStackItem } from '~/lib/db';
 
 const MAX_STACK_SIZE = 20;
 
@@ -24,7 +25,7 @@ export class UndoRedoStorage {
     const maxSeq = await this.getMaxSequenceIndex('undo');
 
     // Add new item to undo stack
-    await db.undoRedoStacks.add({
+    await courseDb.undoRedoStacks.add({
       courseId: this.courseId,
       holeNumber: this.holeNumber,
       stackType: 'undo',
@@ -59,7 +60,7 @@ export class UndoRedoStorage {
     await this.pushRedo(currentState, currentHoleMetadata);
 
     // Remove the undo state from stack
-    await db.undoRedoStacks.delete(undoState.id!);
+    await courseDb.undoRedoStacks.delete(undoState.id!);
 
     return {
       state: undoState.state,
@@ -80,7 +81,7 @@ export class UndoRedoStorage {
     const maxSeq = await this.getMaxSequenceIndex('redo');
 
     // Add new item to redo stack
-    await db.undoRedoStacks.add({
+    await courseDb.undoRedoStacks.add({
       courseId: this.courseId,
       holeNumber: this.holeNumber,
       stackType: 'redo',
@@ -112,7 +113,7 @@ export class UndoRedoStorage {
     await this.pushUndo(currentState, currentHoleMetadata);
 
     // Remove the redo state from stack
-    await db.undoRedoStacks.delete(redoState.id!);
+    await courseDb.undoRedoStacks.delete(redoState.id!);
 
     return {
       state: redoState.state,
@@ -124,7 +125,7 @@ export class UndoRedoStorage {
    * Check if undo is available
    */
   async canUndo(): Promise<boolean> {
-    const count = await db.undoRedoStacks
+    const count = await courseDb.undoRedoStacks
       .where('[courseId+holeNumber+stackType]')
       .equals([this.courseId, this.holeNumber, 'undo'])
       .count();
@@ -135,7 +136,7 @@ export class UndoRedoStorage {
    * Check if redo is available
    */
   async canRedo(): Promise<boolean> {
-    const count = await db.undoRedoStacks
+    const count = await courseDb.undoRedoStacks
       .where('[courseId+holeNumber+stackType]')
       .equals([this.courseId, this.holeNumber, 'redo'])
       .count();
@@ -155,11 +156,11 @@ export class UndoRedoStorage {
    */
   async getStackSizes(): Promise<{ undoSize: number; redoSize: number }> {
     const [undoSize, redoSize] = await Promise.all([
-      db.undoRedoStacks
+      courseDb.undoRedoStacks
         .where('[courseId+holeNumber+stackType]')
         .equals([this.courseId, this.holeNumber, 'undo'])
         .count(),
-      db.undoRedoStacks
+      courseDb.undoRedoStacks
         .where('[courseId+holeNumber+stackType]')
         .equals([this.courseId, this.holeNumber, 'redo'])
         .count(),
@@ -172,7 +173,7 @@ export class UndoRedoStorage {
    * Clear a specific stack type
    */
   private async clearStack(stackType: 'undo' | 'redo'): Promise<void> {
-    await db.undoRedoStacks
+    await courseDb.undoRedoStacks
       .where('[courseId+holeNumber+stackType]')
       .equals([this.courseId, this.holeNumber, stackType])
       .delete();
@@ -184,7 +185,7 @@ export class UndoRedoStorage {
   private async getLatestStackItem(
     stackType: 'undo' | 'redo',
   ): Promise<UndoRedoStackItem | undefined> {
-    const items = await db.undoRedoStacks
+    const items = await courseDb.undoRedoStacks
       .where('[courseId+holeNumber+stackType]')
       .equals([this.courseId, this.holeNumber, stackType])
       .toArray();
@@ -208,7 +209,7 @@ export class UndoRedoStorage {
    * Trim stack to maximum size, removing oldest items
    */
   private async trimStack(stackType: 'undo' | 'redo'): Promise<void> {
-    const items = await db.undoRedoStacks
+    const items = await courseDb.undoRedoStacks
       .where('[courseId+holeNumber+stackType]')
       .equals([this.courseId, this.holeNumber, stackType])
       .toArray();
@@ -222,7 +223,7 @@ export class UndoRedoStorage {
       const idsToRemove = itemsToRemove.map(
         (item: UndoRedoStackItem) => item.id!,
       );
-      await db.undoRedoStacks.bulkDelete(idsToRemove);
+      await courseDb.undoRedoStacks.bulkDelete(idsToRemove);
     }
   }
 }

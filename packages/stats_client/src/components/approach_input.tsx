@@ -1,6 +1,7 @@
-import type { Component, Accessor, Setter } from "solid-js";
-import { Show } from "solid-js";
-import type { GIRStatus } from "~/lib/db";
+import type { Component, Accessor, Setter } from 'solid-js';
+import { Show } from 'solid-js';
+import type { GIRStatus } from '~/lib/db';
+import { Card, Chip, SectionHeader } from '~/components/ui';
 
 interface ApproachInputProps {
   girStatus: Accessor<GIRStatus | null>;
@@ -11,86 +12,67 @@ interface ApproachInputProps {
 
 export const ApproachInput: Component<ApproachInputProps> = (props) => {
   return (
-    <div class="card space-y-6">
-      <div>
-        <h3 class="text-xs font-bold text-slate-500 uppercase tracking-widest mb-4">
-          Approach (GIR)
-        </h3>
+    <Card padding="md" class="space-y-5">
+      <SectionHeader title="Approach (GIR)" tone="turf" />
 
-        {/* D-Pad Layout */}
-        <div class="flex flex-col items-center gap-2">
-          {/* Top: Long */}
-          <button
-            onClick={() => props.setGirStatus("long")}
-            class={`w-20 h-12 rounded-lg font-bold text-xs transition-all border border-white/5 ${
-              props.girStatus() === "long"
-                ? "bg-amber-500 text-white"
-                : "bg-slate-800 text-slate-400"
-            }`}
+      {/* Tactile Arcade D-Pad */}
+      <div class="flex flex-col items-center gap-2">
+        <Chip
+          active={props.girStatus() === 'long'}
+          tone="gold"
+          class="w-24 h-11 justify-center"
+          onClick={() => props.setGirStatus('long')}
+        >
+          ↑ Long
+        </Chip>
+
+        <div class="flex gap-2 items-center">
+          <Chip
+            active={props.girStatus() === 'left'}
+            tone="gold"
+            class="w-22 h-14 justify-center"
+            onClick={() => props.setGirStatus('left')}
           >
-            Long
-          </button>
-
-          {/* Middle: Left - Hit - Right */}
-          <div class="flex gap-2">
-            <button
-              onClick={() => props.setGirStatus("left")}
-              class={`w-20 h-16 rounded-lg font-bold text-xs transition-all border border-white/5 ${
-                props.girStatus() === "left"
-                  ? "bg-amber-500 text-white"
-                  : "bg-slate-800 text-slate-400"
-              }`}
-            >
-              Left
-            </button>
-            <button
-              onClick={() => props.setGirStatus("hit")}
-              class={`w-24 h-16 rounded-xl font-bold text-sm transition-all shadow-lg ${
-                props.girStatus() === "hit"
-                  ? "bg-emerald-500 text-white ring-2 ring-emerald-400/50"
-                  : "bg-slate-700 text-white"
-              }`}
-            >
-              On Green
-            </button>
-            <button
-              onClick={() => props.setGirStatus("right")}
-              class={`w-20 h-16 rounded-lg font-bold text-xs transition-all border border-white/5 ${
-                props.girStatus() === "right"
-                  ? "bg-amber-500 text-white"
-                  : "bg-slate-800 text-slate-400"
-              }`}
-            >
-              Right
-            </button>
-          </div>
-
-          {/* Bottom: Short */}
-          <button
-            onClick={() => props.setGirStatus("short")}
-            class={`w-20 h-12 rounded-lg font-bold text-xs transition-all border border-white/5 ${
-              props.girStatus() === "short"
-                ? "bg-amber-500 text-white"
-                : "bg-slate-800 text-slate-400"
-            }`}
+            ← Left
+          </Chip>
+          <Chip
+            active={props.girStatus() === 'hit'}
+            tone="turf"
+            class="w-28 h-14 justify-center font-display text-sm"
+            onClick={() => props.setGirStatus('hit')}
           >
-            Short
-          </button>
+            🎯 On Green
+          </Chip>
+          <Chip
+            active={props.girStatus() === 'right'}
+            tone="gold"
+            class="w-22 h-14 justify-center"
+            onClick={() => props.setGirStatus('right')}
+          >
+            Right →
+          </Chip>
         </div>
+
+        <Chip
+          active={props.girStatus() === 'short'}
+          tone="gold"
+          class="w-24 h-11 justify-center"
+          onClick={() => props.setGirStatus('short')}
+        >
+          ↓ Short
+        </Chip>
       </div>
 
-      {/* Proximity Slider (Only if On Green) */}
-      <Show when={props.girStatus() === "hit"}>
-        <div class="pt-4 border-t border-white/5 animate-fade-in-up">
-          <div class="flex justify-between items-center mb-2">
-            <h3 class="text-xs font-bold text-emerald-400 uppercase tracking-widest">
+      {/* Proximity Slider */}
+      <Show when={props.girStatus() === 'hit'}>
+        <div class="pt-4 border-t border-ch-border space-y-2 animate-ch-pop">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-black uppercase tracking-widest text-ch-turf">
               Proximity
-            </h3>
-            <span class="text-xl font-black text-white">
-              {props.proximity() === 45 ? "45+" : props.proximity()}{" "}
-              <span class="text-sm text-slate-500 font-normal">
-                ft
-              </span>
+            </span>
+            <span class="font-score text-xl font-extrabold text-ch-ink">
+              {props.proximity() === 45 ? '45+' : props.proximity()}{' '}
+              <span class="text-xs text-ch-muted font-sans font-semibold">ft</span>
             </span>
           </div>
           <input
@@ -98,12 +80,10 @@ export const ApproachInput: Component<ApproachInputProps> = (props) => {
             min="1"
             max="45"
             value={props.proximity()}
-            onInput={(e) =>
-              props.setProximity(parseInt(e.currentTarget.value))
-            }
-            class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-emerald-500"
+            onInput={(e) => props.setProximity(parseInt(e.currentTarget.value))}
+            class="w-full h-2.5 bg-ch-inset rounded-lg appearance-none cursor-pointer accent-ch-turf"
           />
-          <div class="flex justify-between text-[10px] text-slate-500 mt-1">
+          <div class="flex justify-between text-[10px] font-score text-ch-muted">
             <span>1ft</span>
             <span>15ft</span>
             <span>30ft</span>
@@ -111,6 +91,6 @@ export const ApproachInput: Component<ApproachInputProps> = (props) => {
           </div>
         </div>
       </Show>
-    </div>
+    </Card>
   );
 };
